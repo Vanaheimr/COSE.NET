@@ -17,6 +17,231 @@ Extracted from [Vanaheimr Styx](https://github.com/Vanaheimr/Styx) as a standalo
 - **AEAD, MAC, Key Wrap & ECDH-ES**: `HMAC`, `A128/192/256GCM`, `ChaCha20/Poly1305`, `direct`, `A128/192/256KW`, and `ECDH-ES + HKDF/KW` across all EC2 curves + `X25519`/`X448`.
 - **X.509 & Strict DER**: `x5chain`, `x5t`, full RFC 5280 certificate path validation.
 
+## Usage Examples
+
+### 1. Signing and Verifying a `COSE_Sign1` Message (ECDSA / Ed25519)
+
+```csharp
+using System.Text;
+using org.GraphDefined.Vanaheimr.COSE;
+
+// Generate an ES256 (P-256) key pair and derive an RFC 9679 thumbprint key identifier (kid)
+COSEKeyPair pair = COSEKeyPair.NewES256();
+COSEKey signingKey = COSEKey.From(pair.Private, Algorithm: pair.Algorithm)
+                            .WithThumbprintKeyIdentifier();
+COSEKey publicKey  = signingKey.ToPublicCOSEKey();
+
+// Sign a payload (pass Deterministic: true for RFC 6979 deterministic ECDSA)
+byte[] payload = Encoding.UTF8.GetBytes("Meter reading #42");
+COSESign1 signed = COSESign1.Sign(payload, signingKey, Deterministic: true);
+byte[] wireBytes = signed.ToByteArray();
+
+// Parse and verify on the receiving side
+COSESign1 parsed = COSESign1.Parse(wireBytes);
+if (!parsed.Verify(publicKey, out var error))
+    throw new InvalidOperationException($"Signature invalid: {error}");
+
+Console.WriteLine($"Verified ({parsed.Algorithm?.Name}): {Encoding.UTF8.GetString(parsed.Payload!)}");
+```
+
+### 2. Post-Quantum (`ML-DSA`) & Hybrid Composite (`ML-DSA-44-Ed25519`) Signed Meter Reading
+
+Switching from classical ECDSA to FIPS 204 ML-DSA or RFC 10073 hybrid composite signatures requires only changing the key factory — the `COSESign1` API stays identical.
+
+```csharp
+using org.GraphDefined.Vanaheimr.COSE;
+using org.GraphDefined.Vanaheimr.MetrologicalCBOR;
+
+// Encode a deterministic Metrological CBOR reading (tag 44252)
+byte[] readingBytes = MetrologicalValue.Parse("(42.500 ±0.020) kWh, k=2").ToByteArray();
+
+// Pure post-quantum signature (FIPS 204 / RFC 9964)
+COSEKeyPair pqcPair = COSEKeyPair.NewMLDsa65();
+COSEKey pqcKey      = COSEKey.From(pqcPair.Private).WithThumbprintKeyIdentifier();
+
+COSESign1 pqcSigned = COSESign1.Sign(readingBytes, pqcKey);
+bool pqcValid       = COSESign1.Parse(pqcSigned.ToByteArray())
+                               .Verify(pqcKey.ToPublicCOSEKey(), out _);
+
+// Hybrid post-quantum + classical composite signature (RFC 10073)
+COSEKeyPair hybridPair = COSEKeyPair.NewMLDsa44Ed25519();
+COSEKey hybridKey      = COSEKey.From(hybridPair.Private).WithThumbprintKeyIdentifier();
+
+COSESign1 hybridSigned = COSESign1.Sign(readingBytes, hybridKey);
+bool hybridValid       = COSESign1.Parse(hybridSigned.ToByteArray())
+                                  .Verify(hybridKey.ToPublicCOSEKey(), out _);
+```
+
+### 3. RFC 9338 v2 Countersignatures
+
+A second party (for example, a charging station operator) can countersign an existing `COSE_Sign1` message; the v2 countersignature cryptographically binds both the payload and the original signer's signature.
+
+```csharp
+using org.GraphDefined.Vanaheimr.COSE;
+using org.GraphDefined.Vanaheimr.MetrologicalCBOR;
+
+var meterKey    = COSEKeyPair.NewESB256();   // BrainpoolP256r1 (e.g. German Eichrecht meter)
+var operatorKey = COSEKeyPair.NewES384();    // P-384 operator countersignature
+
+byte[] payload = MetrologicalValue.Parse("12.345 kWh").ToByteArray();
+
+// 1. Meter signs the reading
+COSESign1 message = COSESign1.Sign(payload, meterKey.Private, meterKey.Algorithm);
+
+// 2. Operator adds an RFC 9338 v2 countersignature
+COSESign1 countersigned = message.AddCountersignature(
+    operatorKey.Private,
+    operatorKey.Algorithm
+);
+
+// 3. Recipient parses and verifies both signatures independently
+COSESign1 received = COSESign1.Parse(countersigned.ToByteArray());
+
+bool meterOk    = received.Verify(meterKey.Public, out var meterErr);
+bool operatorOk = received.VerifyCountersignature(
+    received.Countersignatures[0],
+    operatorKey.Public,
+    out var opErr
+);
+```
+
+### 4. Multi-Signer Messages (`COSE_Sign`, Tag 98) with Threshold Policies
+
+```csharp
+using System.Text;
+using org.GraphDefined.Vanaheimr.COSE;
+
+var key1 = COSEKey.From(COSEKeyPair.NewES256().Private,   Algorithm: COSEAlgorithm.ES256).WithThumbprintKeyIdentifier();
+var key2 = COSEKey.From(COSEKeyPair.NewEd25519().Private, Algorithm: COSEAlgorithm.Ed25519).WithThumbprintKeyIdentifier();
+var key3 = COSEKey.From(COSEKeyPair.NewMLDsa44().Private).WithThumbprintKeyIdentifier();
+
+byte[] payload = Encoding.UTF8.GetBytes("Firmware release manifest v2.0");
+
+// Sign with two of three authorized keys
+COSESign multiSigned = COSESign.Sign(payload, key1)
+                               .AddSignature(key2);
+
+COSESign received = COSESign.Parse(multiSigned.ToByteArray());
+
+COSEKey[] authorized = [
+    key1.ToPublicCOSEKey(),
+    key2.ToPublicCOSEKey(),
+    key3.ToPublicCOSEKey()
+];
+
+// Require at least 2 distinct valid signatures from the authorized key set
+bool quorumReached = received.VerifyThreshold(authorized, Threshold: 2, out var error);
+```
+
+### 5. Symmetric Authentication (`COSE_Mac0`, Tag 17)
+
+```csharp
+using System.Security.Cryptography;
+using System.Text;
+using org.GraphDefined.Vanaheimr.COSE;
+
+byte[] secret = RandomNumberGenerator.GetBytes(32);
+COSEKey macKey = COSEKey.FromSymmetricKey(
+    secret,
+    KeyIdentifier: Encoding.UTF8.GetBytes("link-key-1"),
+    Algorithm:     COSEAlgorithm.HMAC_256_256
+);
+
+byte[] payload = Encoding.UTF8.GetBytes("Telemetry frame");
+COSEMac0 mac   = COSEMac0.Create(payload, macKey);
+
+COSEMac0 parsed = COSEMac0.Parse(mac.ToByteArray());
+bool authentic  = parsed.Verify(macKey, out var error);
+```
+
+### 6. Authenticated Encryption (`COSE_Encrypt0` & `COSE_Encrypt` with ECDH-ES X25519)
+
+```csharp
+using System.Security.Cryptography;
+using System.Text;
+using Org.BouncyCastle.Crypto.Parameters;
+using Org.BouncyCastle.Security;
+using org.GraphDefined.Vanaheimr.COSE;
+
+byte[] plaintext = Encoding.UTF8.GetBytes("Confidential session data");
+
+// --- Option A: Pre-shared symmetric key (COSE_Encrypt0, AES-256-GCM) ---
+COSEKey sharedKey = COSEKey.FromSymmetricKey(
+    RandomNumberGenerator.GetBytes(32),
+    Algorithm: COSEAlgorithm.A256GCM
+);
+byte[] iv = RandomNumberGenerator.GetBytes(12);
+
+COSEEncrypt0 enc0 = COSEEncrypt0.Encrypt(plaintext, sharedKey, iv);
+bool ok0 = COSEEncrypt0.Parse(enc0.ToByteArray())
+                       .Decrypt(sharedKey, out byte[]? decrypted0, out _);
+
+// --- Option B: Public-key encryption via ECDH-ES + HKDF-256 on X25519 (COSE_Encrypt) ---
+var random           = new SecureRandom();
+var recipientPriv    = new X25519PrivateKeyParameters(random);
+var recipientPrivKey = COSEKey.From(recipientPriv, KeyIdentifier: Encoding.UTF8.GetBytes("recipient-1"));
+var recipientPubKey  = recipientPrivKey.ToPublicCOSEKey();
+
+// Sender generates a one-time ephemeral X25519 key and derives the content key
+var ephemeralKey = COSEKey.From(new X25519PrivateKeyParameters(random));
+var (recipient, contentKey) = COSERecipient.ECDHDirect(
+    RecipientKey:     recipientPubKey,
+    EphemeralKey:     ephemeralKey,
+    ContentAlgorithm: COSEAlgorithm.A128GCM
+);
+
+COSEEncrypt enc = COSEEncrypt.Encrypt(
+    plaintext,
+    contentKey,
+    [recipient],
+    IV: RandomNumberGenerator.GetBytes(12)
+);
+
+// Recipient decrypts using only their static X25519 private key
+bool ok = COSEEncrypt.Parse(enc.ToByteArray())
+                     .Decrypt(recipientPrivKey, out byte[]? decrypted, out var err);
+```
+
+### 7. X.509 Certificate Chains (`x5chain` & `x5t`, RFC 9360)
+
+Attach a certificate chain in the protected header bucket and validate both the RFC 5280 certificate path (strict DER, validity window, BasicConstraints, KeyUsage, NameConstraints) and the COSE signature in a single atomic call.
+
+```csharp
+using Org.BouncyCastle.Crypto;
+using Org.BouncyCastle.X509;
+using org.GraphDefined.Vanaheimr.COSE;
+
+// Given: leafCert, intermediateCert, rootCaCert (X509Certificate) and leafPrivateKey (AsymmetricKeyParameter)
+var chain      = new COSECertificateChain([leafCert, intermediateCert]);
+var thumbprint = COSECertificateHash.From(leafCert, COSEAlgorithm.SHA256);
+
+var protectedHeaders = new COSEHeaders([
+    (COSEHeaderLabel.Algorithm, COSEAlgorithm.ES256.ToCBOR()),
+    (COSEHeaderLabel.X5Chain,   chain.ToCBOR()),
+    (COSEHeaderLabel.X5T,       thumbprint.ToCBOR())
+]);
+
+COSESign1 signed = COSESign1.Sign(
+    payload,
+    leafPrivateKey,
+    protectedHeaders
+);
+
+// Verify the COSE signature AND validate the X.509 path against trusted root anchors
+COSESign1 parsed = COSESign1.Parse(signed.ToByteArray());
+if (parsed.VerifyWithCertificateChain(
+        TrustAnchors: [rootCaCert],
+        out X509Certificate? signerCert,
+        out string? error))
+{
+    Console.WriteLine($"Signed by trusted subject: {signerCert.SubjectDN}");
+}
+else
+{
+    Console.WriteLine($"Validation failed: {error}");
+}
+```
+
 ## Build & Test
 
 ```bash
