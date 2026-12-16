@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="libs/MetrologicalCBOR.NET/MetrologicalCBOR/MetrologicalCBOR.csproj" />
+  <Project Path="COSE/COSE.csproj" />
+  <Project Path="COSETests/COSETests.csproj" />
+  <Project Path="COSEBenchmarks/COSEBenchmarks.csproj" />
+</Solution>

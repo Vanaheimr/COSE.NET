@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors Condition="'$(Configuration)' == 'Release'">true</TreatWarningsAsErrors>
+    <AssemblyName>org.GraphDefined.Vanaheimr.COSE</AssemblyName>
+    <RootNamespace>org.GraphDefined.Vanaheimr.COSE</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BouncyCastle.Cryptography" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\libs\MetrologicalCBOR.NET\MetrologicalCBOR\MetrologicalCBOR.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="org.GraphDefined.Vanaheimr.COSE.Tests" />
+  </ItemGroup>
+
+</Project>

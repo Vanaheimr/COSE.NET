@@ -1,0 +1,20 @@
+*.pidb
+*.VisualState.xml
+*.suo
+*.csproj.user
+*.vsp
+*.app.ctl
+*.krn.ctl
+*.psess
+*/TestResult.xml
+*/obj
+*/bin
+NET6/*/obj
+NET6/*/bin
+Vanaheimr
+artifacts/
+.claude/worktrees/
+# The specification and its test-vectors annex, fetched rather than committed
+# (see StyxTests/Illias/CBOR/SpecificationVectorTests.cs).
+spec/
+BenchmarkDotNet.Artifacts/
