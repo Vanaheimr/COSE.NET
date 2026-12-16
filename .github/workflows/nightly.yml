@@ -1,0 +1,69 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  nightly:
+    name: Nightly (${{ matrix.leg }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            leg: windows-latest
+          - os: ubuntu-latest
+            container: debian:13
+            leg: debian-13-container
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
+    steps:
+      - name: Install prerequisites (Debian container)
+        if: runner.os == 'Linux'
+        run: apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git libicu76 libssl3t64 libstdc++6 tzdata
+
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Trust the workspace (Debian container)
+        if: runner.os == 'Linux'
+        run: git config --global --add safe.directory '*'
+
+      - name: Advance submodules to latest master
+        shell: bash
+        run: |
+          git submodule foreach 'branch=$(git config -f "$toplevel/.gitmodules" "submodule.$name.branch" || echo master); git fetch origin "$branch" && git checkout FETCH_HEAD'
+          git submodule status
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Check outdated packages
+        continue-on-error: true
+        run: dotnet list COSE.slnx package --outdated
+
+      - name: Build and test (Debug)
+        run: dotnet test COSETests/COSETests.csproj --configuration Debug --logger "console;verbosity=minimal"
+
+      - name: Build and test (Release)
+        run: dotnet test COSETests/COSETests.csproj --configuration Release --collect:"XPlat Code Coverage" --logger "console;verbosity=normal" --logger "trx;LogFileName=${{ matrix.leg }}.trx" --results-directory artifacts
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: nightly-results-${{ matrix.leg }}
+          path: |
+            artifacts/*.trx
+            artifacts/**/coverage.cobertura.xml
