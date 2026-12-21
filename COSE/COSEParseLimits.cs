@@ -30,9 +30,8 @@ namespace org.GraphDefined.Vanaheimr.COSE
     /// <summary>
     /// Per-call budgets for a single encoded COSE item, so that a small or
     /// hostile input cannot unfold into unbounded work before a single
-    /// signature is checked. The defaults are those of Vanaheimr COSE
-    /// 0.17.0 (DEFAULT_COSE_LIMITS) and can be tightened per call. Zero
-    /// disallows the resource.
+    /// signature is checked. Defaults match COSE.TS
+    /// (DEFAULT_COSE_LIMITS) and can be adjusted per call.
     /// </summary>
     public sealed class COSEParseLimits
     {
@@ -45,6 +44,7 @@ namespace org.GraphDefined.Vanaheimr.COSE
         public const Int32 DepthCeiling = 64;
 
         private readonly Int64 maxMessageBytes    = 32 * 1024 * 1024;
+        private readonly Int64 maxStringBytes     = 16 * 1024 * 1024;
         private readonly Int32 maxDepth           = 64;
         private readonly Int64 maxItems           = 65_536;
         private readonly Int32 maxSignatures      = 64;
@@ -63,6 +63,16 @@ namespace org.GraphDefined.Vanaheimr.COSE
         {
             get => maxMessageBytes;
             init => maxMessageBytes = NonNegative(value, nameof(MaxMessageBytes));
+        }
+
+        /// <summary>
+        /// Maximum bytes in one byte or UTF-8 text string, including map
+        /// keys and all chunks of an indefinite string. Default: 16 MiB.
+        /// </summary>
+        public Int64 MaxStringBytes
+        {
+            get => maxStringBytes;
+            init => maxStringBytes = NonNegative(value, nameof(MaxStringBytes));
         }
 
         /// <summary>
@@ -174,8 +184,10 @@ namespace org.GraphDefined.Vanaheimr.COSE
             // checked afterwards, as for a supplied value.
             if (!COSECodec.TryDecode(Data,
                                      new CBORReaderOptions {
-                                         MaxDepth = limits.MaxDepth + 1,
-                                         MaxItems = limits.MaxItems
+                                         MaxDepth          = limits.MaxDepth + 1,
+                                         MaxItems          = limits.MaxItems,
+                                         MaxStringBytes    = limits.MaxStringBytes,
+                                         CountStringChunks = true
                                      },
                                      out CBOR,
                                      out ErrorResponse,
@@ -254,11 +266,19 @@ namespace org.GraphDefined.Vanaheimr.COSE
 
             MinimumBytes += 1;
 
-            if (Item.Kind == CBORValueKind.ByteString)
-                MinimumBytes += Item.AsBytes().LongLength;
+            // The decoder has joined any chunks. Count the resulting value
+            // once on both input paths, including strings used as map keys.
+            var stringBytes = Item.Kind switch
+            {
+                CBORValueKind.ByteString => Item.AsBytes().LongLength,
+                CBORValueKind.TextString => Encoding.UTF8.GetByteCount(Item.AsText()),
+                _                        => 0L
+            };
 
-            else if (Item.Kind == CBORValueKind.TextString)
-                MinimumBytes += Encoding.UTF8.GetByteCount(Item.AsText());
+            if (Exceeded(stringBytes, Limits.MaxStringBytes, "string size", out ErrorResponse))
+                return false;
+
+            MinimumBytes += stringBytes;
 
             if (Exceeded(MinimumBytes, Limits.MaxMessageBytes, "message size", out ErrorResponse))
                 return false;

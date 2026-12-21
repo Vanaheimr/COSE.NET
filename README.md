@@ -242,6 +242,19 @@ else
 }
 ```
 
+## Parsing limits
+
+The per-string limit defaults to 16 MiB (16,777,216 bytes). It applies to each
+byte string and each UTF-8 text string in the outer CBOR item, including map
+keys. Chunks of one indefinite-length string count together. Separate strings
+have separate budgets. Zero permits only empty strings. The whole-message
+limit remains independent (32 MiB by default).
+
+Pass `new COSEParseLimits { MaxStringBytes = 4096 }` to `Parse` for a 4 KiB
+limit on wire input or an existing CBOR value. The reader checks each declared length and the sum of
+chunks before allocating the resulting string. Each chunk consumes one item
+on the wire. Decoded values use the size of their re-encoding.
+
 ## Build & Test
 
 ```bash

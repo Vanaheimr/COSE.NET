@@ -30,7 +30,7 @@ namespace org.GraphDefined.Vanaheimr.COSE.Tests
 
     /// <summary>
     /// The per-message resource limits of the COSE parsers, with the
-    /// defaults of Vanaheimr COSE 0.17.0. The tests follow its limits tests.
+    /// defaults of COSE.TS. The tests follow its limits tests.
     /// </summary>
     [TestFixture]
     public class COSEParseLimitsTests
@@ -295,6 +295,46 @@ namespace org.GraphDefined.Vanaheimr.COSE.Tests
             Assert.That(COSEParseLimits.Default.MaxRecipients,      Is.EqualTo(128));
             Assert.That(COSEParseLimits.Default.MaxRecipientDepth,  Is.EqualTo(8));
 
+        }
+
+        #endregion
+
+        #region Per-string byte limits
+
+        // COSE_Sign1 with byte strings, chunked strings, UTF-8 map keys
+        // and values, and two independent four-byte strings in an array.
+        [TestCase("8440a0440102030440")]
+        [TestCase("8440a05f420102420304ff40")]
+        [TestCase("8440a1182a64f09f8c8d4040")]
+        [TestCase("8440a164f09f8c8d004040")]
+        [TestCase("8440a1182a7f62c3a962c3a9ff4040")]
+        [TestCase("8440a1182a82440102030444050607084040")]
+        public void String_limits_count_bytes_on_both_input_paths(String Hex)
+        {
+            var bytes = Convert.FromHexString(Hex);
+            var value = CBORValue.Parse(bytes);
+            var exact = new COSEParseLimits { MaxStringBytes = 4 };
+            var small = new COSEParseLimits { MaxStringBytes = 3 };
+
+            Assert.DoesNotThrow(() => COSESign1.Parse(bytes, exact));
+            Assert.DoesNotThrow(() => COSESign1.Parse(value, exact));
+            Assert.That(Assert.Throws<COSEException>(() => COSESign1.Parse(bytes, small))!.Message, Does.Contain("string size"));
+            Assert.That(Assert.Throws<COSEException>(() => COSESign1.Parse(value, small))!.Message, Does.Contain("string size"));
+        }
+
+        [Test]
+        public void String_limit_defaults_and_overrides()
+        {
+            Assert.That(COSEParseLimits.Default.MaxStringBytes, Is.EqualTo(16 * 1024 * 1024));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new COSEParseLimits { MaxStringBytes = -1 });
+            var zero = new COSEParseLimits { MaxStringBytes = 0 };
+            Assert.DoesNotThrow(() => COSESign1.Parse(Array(empty, headers, empty, empty), zero));
+            Assert.Throws<COSEException>(() => COSESign1.Parse(single.ToByteArray(), zero));
+
+            var size  = 16 * 1024 * 1024 + 1;
+            var bytes = Array(empty, headers, CBORValue.FromBytes(new Byte[size]), empty).ToByteArray();
+            Assert.Throws<COSEException>(() => COSESign1.Parse(bytes));
+            Assert.DoesNotThrow(() => COSESign1.Parse(bytes, new COSEParseLimits { MaxStringBytes = size }));
         }
 
         #endregion
