@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+- Added `MaxCertificates` to `COSECertificateChain.Validate`
+  and `COSESign1.VerifyWithCertificateChain`. It limits the certificates
+  in an `x5chain` and defaults to 16. Raise it explicitly for longer chains.
+- **Security.** An untrusted `x5chain` could hold thousands of certificates, and
+  validation checked every signature before looking for a trust anchor. One
+  1 MiB message blocked `VerifyWithCertificateChain` for seconds.
+  Chains above `MaxCertificates` now fail before any signature check, and
+  signatures are checked from the trust anchor down. When a chain has several
+  defects, the reported reason can differ. Apart from chains above the limit,
+  the verdict is the same.
+
 - Added `COSEParseLimits.MaxStringBytes` for encoded and decoded COSE messages
   and keys. The default is 16 MiB per byte string or UTF-8 text string.
 - Updated MetrologicalCBOR.NET to check string lengths before allocation

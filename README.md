@@ -242,6 +242,11 @@ else
 }
 ```
 
+A chain may hold 16 certificates by default. Set `MaxCertificates` for another
+limit. A trust anchor counts only when the chain includes it. A longer chain
+fails before any of its certificates is read. Signatures are checked from the
+trust anchor down to the signer.
+
 ## Parsing limits
 
 The per-string limit defaults to 16 MiB (16,777,216 bytes). It applies to each

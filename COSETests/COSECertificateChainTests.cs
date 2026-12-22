@@ -336,12 +336,16 @@ namespace org.GraphDefined.Vanaheimr.COSE.Tests
         {
 
             var (root, intermediate, leaf, _)  = BuildPKI();
-            var (_, otherIntermediate, _, _)   = BuildPKI("Foreign");
+            var (otherRoot, otherIntermediate, _, _) = BuildPKI("Foreign");
 
             // The leaf was not issued by this intermediate.
             var signed = SignWithChain(leaf.Key, [leaf.Certificate, otherIntermediate.Certificate]);
 
             Assert.That(signed.VerifyWithCertificateChain([root], out _, out var errorResponse),  Is.False);
+            Assert.That(errorResponse,  Does.Contain("neither a trust anchor nor issued by one"));
+
+            // Not even when the root of that intermediate is trusted.
+            Assert.That(signed.VerifyWithCertificateChain([otherRoot], out _, out errorResponse),  Is.False);
             Assert.That(errorResponse,  Does.Contain("which is not the subject of"));
 
             // A message without any chain at all.

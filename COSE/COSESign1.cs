@@ -796,6 +796,7 @@ namespace org.GraphDefined.Vanaheimr.COSE
         /// <param name="RequiredExtendedKeyUsage">The extendedKeyUsage OID the end-entity certificate must name.</param>
         /// <param name="RequiredCertificatePolicy">The policy OID the end entity and every intermediate must assert.</param>
         /// <param name="CheckRevocation">A local, synchronous revocation check of every certificate but the anchor.</param>
+        /// <param name="MaxCertificates">The maximum number of certificates in the chain, checked before any of them is read. Default: 16.</param>
         public Boolean VerifyWithCertificateChain(IEnumerable<X509Certificate>             TrustAnchors,
                                                   [NotNullWhen(true)]  out X509Certificate?  Signer,
                                                   [NotNullWhen(false)] out String?           ErrorResponse,
@@ -805,7 +806,8 @@ namespace org.GraphDefined.Vanaheimr.COSE
                                                   DateTimeOffset?                            At                          = null,
                                                   String?                                    RequiredExtendedKeyUsage    = null,
                                                   String?                                    RequiredCertificatePolicy   = null,
-                                                  COSERevocationCheck?                       CheckRevocation             = null)
+                                                  COSERevocationCheck?                       CheckRevocation             = null,
+                                                  Int32                                      MaxCertificates             = COSECertificateChain.DefaultMaxCertificates)
         {
 
             Signer = null;
@@ -817,6 +819,18 @@ namespace org.GraphDefined.Vanaheimr.COSE
                                                             UnprotectedHeader,
                                                             out ErrorResponse,
                                                             [COSEHeaderLabel.X5Chain, COSEHeaderLabel.X5T]))
+            {
+                return false;
+            }
+
+            #endregion
+
+            #region The length of the chain, before any certificate is read
+
+            if ((ProtectedHeader.  TryGet(COSEHeaderLabel.X5Chain, out var carried) ||
+                 UnprotectedHeader.TryGet(COSEHeaderLabel.X5Chain, out carried)) &&
+                carried.Kind == CBORValueKind.Array &&
+                !COSECertificateChain.WithinLengthLimit(carried.Count, MaxCertificates, out ErrorResponse))
             {
                 return false;
             }
@@ -856,7 +870,8 @@ namespace org.GraphDefined.Vanaheimr.COSE
                                 At,
                                 RequiredExtendedKeyUsage,
                                 RequiredCertificatePolicy,
-                                CheckRevocation))
+                                CheckRevocation,
+                                MaxCertificates))
             {
                 return false;
             }

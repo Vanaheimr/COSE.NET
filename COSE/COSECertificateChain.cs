@@ -269,7 +269,7 @@ namespace org.GraphDefined.Vanaheimr.COSE
 
         #endregion
 
-        #region Validate(TrustAnchors, out ErrorResponse, At = null, RequiredExtendedKeyUsage = null, RequiredCertificatePolicy = null, CheckRevocation = null)
+        #region Validate(TrustAnchors, out ErrorResponse, At = null, RequiredExtendedKeyUsage = null, RequiredCertificatePolicy = null, CheckRevocation = null, MaxCertificates = 16)
 
         /// <summary>
         /// Validate this chain against the given trust anchors: every
@@ -296,6 +296,11 @@ namespace org.GraphDefined.Vanaheimr.COSE
         ///
         /// Key rollover can leave several anchors with the same subject; each
         /// is tried until one completes a valid path.
+        ///
+        /// The chain is untrusted input, so its length is limited before any
+        /// signature is checked, and signatures are checked from the trust
+        /// anchor down: an issuer is authenticated before its key checks
+        /// anything.
         /// </summary>
         /// <param name="TrustAnchors">The certificates the recipient trusts a priori.</param>
         /// <param name="ErrorResponse">The reason why the chain was rejected.</param>
@@ -303,13 +308,18 @@ namespace org.GraphDefined.Vanaheimr.COSE
         /// <param name="RequiredExtendedKeyUsage">The extendedKeyUsage OID the end entity must name, and every issuer that restricts its usage must allow.</param>
         /// <param name="RequiredCertificatePolicy">The policy OID the end entity and every intermediate must assert.</param>
         /// <param name="CheckRevocation">A local, synchronous revocation check of every certificate but the anchor.</param>
+        /// <param name="MaxCertificates">The maximum number of certificates in the chain. A trust anchor counts only when the chain includes it. Default: 16.</param>
         public Boolean Validate(IEnumerable<X509Certificate>      TrustAnchors,
                                 [NotNullWhen(false)] out String?  ErrorResponse,
                                 DateTimeOffset?                   At                          = null,
                                 String?                           RequiredExtendedKeyUsage    = null,
                                 String?                           RequiredCertificatePolicy   = null,
-                                COSERevocationCheck?              CheckRevocation             = null)
+                                COSERevocationCheck?              CheckRevocation             = null,
+                                Int32                             MaxCertificates             = DefaultMaxCertificates)
         {
+
+            if (!WithinLengthLimit(certificates.Length, MaxCertificates, out ErrorResponse))
+                return false;
 
             var anchors  = TrustAnchors.ToArray();
             var instant  = At ?? DateTimeOffset.UtcNow;
@@ -331,21 +341,6 @@ namespace org.GraphDefined.Vanaheimr.COSE
 
             #endregion
 
-            #region Every certificate signed by the next one
-
-            for (var i = 0; i < certificates.Length - 1; i++)
-            {
-
-                if (!IsIssuedBy(certificates[i], certificates[i + 1], out ErrorResponse))
-                    return false;
-
-                if (!MayIssue(certificates[i + 1], out ErrorResponse))
-                    return false;
-
-            }
-
-            #endregion
-
             #region The end-entity certificate allowed to sign
 
             var keyUsage = EndEntity.GetKeyUsage();
@@ -360,18 +355,22 @@ namespace org.GraphDefined.Vanaheimr.COSE
 
             #endregion
 
-            #region ...the last one anchored, and the path's own constraints
+            #region ...the last one anchored, every other one signed by the next, and the path's own constraints
 
             var last = certificates[^1];
 
             if (anchors.Any(anchor => anchor.GetEncoded().SequenceEqual(last.GetEncoded())))
-                return COSECertificatePath.Validate(certificates, instant, RequiredExtendedKeyUsage, RequiredCertificatePolicy, CheckRevocation, out ErrorResponse);
+                return VerifyLinks(out ErrorResponse) &&
+                       COSECertificatePath.Validate(certificates, instant, RequiredExtendedKeyUsage, RequiredCertificatePolicy, CheckRevocation, out ErrorResponse);
 
             if (!COSECertificatePath.TryRead(last, out var lastNames, out ErrorResponse))
                 return false;
 
             // A matching name is a candidate until the entire path checks out.
             var failure = $"The certificate chain ends at '{last.SubjectDN}', which is neither a trust anchor nor issued by one!";
+
+            // The links below do not depend on the candidate, so check them once.
+            var linksVerified = false;
 
             foreach (var issuer in anchors)
             {
@@ -382,8 +381,18 @@ namespace org.GraphDefined.Vanaheimr.COSE
                     continue;
                 }
 
-                if (!IsIssuedBy(last, issuer, out ErrorResponse) ||
-                    !IsValidAt (issuer, at,   out ErrorResponse) ||
+                if (!IsIssuedBy(last, issuer, out ErrorResponse))
+                {
+                    failure = ErrorResponse;
+                    continue;
+                }
+
+                if (!linksVerified && !VerifyLinks(out ErrorResponse))
+                    return false;
+
+                linksVerified = true;
+
+                if (!IsValidAt (issuer, at,   out ErrorResponse) ||
                     !MayIssue  (issuer,       out ErrorResponse) ||
                     !COSECertificatePath.Validate([.. certificates, issuer], instant, RequiredExtendedKeyUsage, RequiredCertificatePolicy, CheckRevocation, out ErrorResponse))
                 {
@@ -399,6 +408,63 @@ namespace org.GraphDefined.Vanaheimr.COSE
             return false;
 
             #endregion
+
+        }
+
+        #endregion
+
+        #region (internal static) WithinLengthLimit(Count, MaxCertificates, out ErrorResponse)
+
+        /// <summary>
+        /// The default maximum number of certificates in a chain.
+        /// </summary>
+        public const Int32 DefaultMaxCertificates = 16;
+
+        /// <summary>
+        /// Refuse an oversized chain. Internal, so that a message can ask
+        /// before it reads any certificate.
+        /// </summary>
+        internal static Boolean WithinLengthLimit(Int32                             Count,
+                                                  Int32                             MaxCertificates,
+                                                  [NotNullWhen(false)] out String?  ErrorResponse)
+        {
+
+            ErrorResponse = MaxCertificates < 0
+                                ? "MaxCertificates must not be negative!"
+                                : Count > MaxCertificates
+                                      ? $"The certificate chain holds {Count} certificates, which exceeds MaxCertificates ({MaxCertificates})!"
+                                      : null;
+
+            return ErrorResponse is null;
+
+        }
+
+        #endregion
+
+        #region (private) VerifyLinks(out ErrorResponse)
+
+        /// <summary>
+        /// Check that each certificate was issued by the next one, from the
+        /// anchor's end downwards. An issuer is authenticated before its key
+        /// checks anything, so a sender without a certified key cannot make
+        /// this verify a long chain of its own certificates.
+        /// </summary>
+        private Boolean VerifyLinks([NotNullWhen(false)] out String? ErrorResponse)
+        {
+
+            for (var i = certificates.Length - 2; i >= 0; i--)
+            {
+
+                if (!MayIssue(certificates[i + 1], out ErrorResponse))
+                    return false;
+
+                if (!IsIssuedBy(certificates[i], certificates[i + 1], out ErrorResponse))
+                    return false;
+
+            }
+
+            ErrorResponse = null;
+            return true;
 
         }
 

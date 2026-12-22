@@ -380,6 +380,89 @@ namespace org.GraphDefined.Vanaheimr.COSE.Tests
 
         #endregion
 
+        #region Work spent on an untrusted chain
+
+        // Every link of a repeated self-signed certificate is a valid one.
+        private static readonly Party            stranger    = NewParty("Stranger", 5);
+        private static readonly X509Certificate  selfSigned  = Issue(stranger, stranger, CA(9));
+
+        private static COSECertificateChain Repeated(Int32 Count)
+            => new (Enumerable.Repeat(selfSigned, Count));
+
+        [Test]
+        public void MaxCertificates_is_accepted_and_one_more_is_refused()
+        {
+
+            Assert.That(chain.       Validate([anchor],     out var errorResponse, at, CodeSigning, Policy1234, MaxCertificates: 2),  Is.True, errorResponse);
+            Assert.That(chain.       Validate([anchor],     out errorResponse,     at, CodeSigning, Policy1234, MaxCertificates: 1),  Is.False);
+            Assert.That(errorResponse,                                                                                                Does.Contain("exceeds MaxCertificates (1)"));
+            Assert.That(chain.       Validate([anchor],     out errorResponse,     at, CodeSigning, Policy1234, MaxCertificates: 0),  Is.False);
+            Assert.That(errorResponse,                                                                                                Does.Contain("exceeds MaxCertificates (0)"));
+            Assert.That(chain.       Validate([anchor],     out errorResponse,     at, CodeSigning, Policy1234, MaxCertificates: -1), Is.False);
+            Assert.That(errorResponse,                                                                                                Is.EqualTo("MaxCertificates must not be negative!"));
+
+            // Sixteen pass the default. This path ends at a trusted certificate.
+            Assert.That(Repeated(16).Validate([selfSigned], out errorResponse,     at),                                               Is.True, errorResponse);
+            Assert.That(Repeated(17).Validate([selfSigned], out errorResponse,     at),                                               Is.False);
+            Assert.That(errorResponse,                                                                                                Does.Contain("exceeds MaxCertificates (16)"));
+            Assert.That(Repeated(17).Validate([selfSigned], out errorResponse,     at, MaxCertificates: 17),                          Is.True, errorResponse);
+
+        }
+
+        [Test]
+        public void Links_are_checked_from_the_trust_anchor_down()
+        {
+
+            // Neither link holds. The reported one is the one checked first.
+            var broken = new COSECertificateChain([leaf, selfSigned, anchor]);
+
+            Assert.That(broken.Validate([anchor],     out var errorResponse, at, CodeSigning),  Is.False);
+            Assert.That(errorResponse,                                                          Does.StartWith("The certificate 'CN=Stranger' names the issuer"));
+
+            // Without an anchor of that name no link is checked at all.
+            Assert.That(broken.Validate([selfSigned], out errorResponse,     at, CodeSigning),  Is.False);
+            Assert.That(errorResponse,                                                          Does.Contain("neither a trust anchor nor issued by one"));
+
+            // An anchor that only shares the issuer's name ends it as well.
+            var impostor = Issue(stranger, stranger with { CN = "Root" }, CA(9));
+
+            Assert.That(new COSECertificateChain([leaf, impostor]).Validate([anchor], out errorResponse, at, CodeSigning),  Is.False);
+            Assert.That(errorResponse,                                                          Does.StartWith("The certificate 'CN=Stranger' was not signed by 'CN=Root'"));
+
+        }
+
+        [Test]
+        public void Several_anchors_of_the_same_name_are_still_tried()
+        {
+            var renewed = Issue(root, root, CA(0));
+            Assert.That(Valid(chain, [renewed, renewed, anchor]),  Is.True);
+            Assert.That(Valid(chain, [renewed, renewed]),          Is.False);
+        }
+
+        [Test]
+        public void A_message_is_refused_before_any_of_its_certificates_is_read()
+        {
+
+            var oversized  = CBORValue.FromArray(Enumerable.Repeat(CBORValue.FromBytes([0xFF]), 17).ToArray());
+            var carrying   = new COSEHeaders([(COSEHeaderLabel.Algorithm, COSEAlgorithm.EdDSA.ToCBOR()),
+                                              (COSEHeaderLabel.X5Chain,   oversized)]);
+
+            foreach (var message in new[] { new COSESign1(carrying.ToProtectedByteArray(), null,     payload, new Byte[64]),
+                                            new COSESign1([],                              carrying, payload, new Byte[64]) })
+            {
+
+                Assert.That(message.VerifyWithCertificateChain([anchor], out _, out var errorResponse, At: at),                       Is.False);
+                Assert.That(errorResponse,                                                                                            Does.Contain("exceeds MaxCertificates (16)"));
+
+                Assert.That(message.VerifyWithCertificateChain([anchor], out _, out errorResponse,     At: at, MaxCertificates: 17),  Is.False);
+                Assert.That(errorResponse,                                                                                            Does.Contain("The certificate chain of this COSE_Sign1 message is invalid"));
+
+            }
+
+        }
+
+        #endregion
+
     }
 
 }
