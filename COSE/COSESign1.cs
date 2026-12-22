@@ -767,6 +767,7 @@ namespace org.GraphDefined.Vanaheimr.COSE
         /// <param name="RequiredCertificatePolicy">The policy OID the end entity and every intermediate must assert.</param>
         /// <param name="CheckRevocation">A local, synchronous revocation check of every certificate but the anchor.</param>
         /// <param name="MaxCertificates">The maximum number of certificates in the chain, checked before any of them is read. Default: 16.</param>
+        /// <param name="RequireProtectedCertificate">Refuse a signer whose protected header holds neither "x5chain" nor "x5t". RFC 9360, Section 2 requires the end-entity certificate to be integrity protected. The default accepts such a message, because the certificate may be protected through the external AAD, which only the application knows.</param>
         public Boolean VerifyWithCertificateChain(IEnumerable<X509Certificate>             TrustAnchors,
                                                   [NotNullWhen(true)]  out X509Certificate?  Signer,
                                                   [NotNullWhen(false)] out String?           ErrorResponse,
@@ -777,7 +778,8 @@ namespace org.GraphDefined.Vanaheimr.COSE
                                                   String?                                    RequiredExtendedKeyUsage    = null,
                                                   String?                                    RequiredCertificatePolicy   = null,
                                                   COSERevocationCheck?                       CheckRevocation             = null,
-                                                  Int32                                      MaxCertificates             = COSECertificateChain.DefaultMaxCertificates)
+                                                  Int32                                      MaxCertificates             = COSECertificateChain.DefaultMaxCertificates,
+                                                  Boolean                                    RequireProtectedCertificate = false)
 
             => COSECertifiedSigner.Verify(
                        ProtectedHeader,
@@ -793,7 +795,8 @@ namespace org.GraphDefined.Vanaheimr.COSE
                        RequiredExtendedKeyUsage,
                        RequiredCertificatePolicy,
                        CheckRevocation,
-                       MaxCertificates
+                       MaxCertificates,
+                       RequireProtectedCertificate
                    );
 
         #endregion

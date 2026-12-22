@@ -115,7 +115,8 @@ namespace org.GraphDefined.Vanaheimr.COSE
                                        String?                                    RequiredExtendedKeyUsage,
                                        String?                                    RequiredCertificatePolicy,
                                        COSERevocationCheck?                       CheckRevocation,
-                                       Int32                                      MaxCertificates)
+                                       Int32                                      MaxCertificates,
+                                       Boolean                                    RequireProtectedCertificate)
         {
 
             Signer = null;
@@ -181,6 +182,16 @@ namespace org.GraphDefined.Vanaheimr.COSE
                                 CheckRevocation,
                                 MaxCertificates))
             {
+                return false;
+            }
+
+            // A thumbprint in the protected header has just been matched, so it
+            // protects a chain in the unprotected one.
+            if (RequireProtectedCertificate &&
+                !ProtectedHeader.Contains(COSEHeaderLabel.X5Chain) &&
+                !ProtectedHeader.Contains(COSEHeaderLabel.X5T))
+            {
+                ErrorResponse = $"This {What} does not protect its end-entity certificate: neither \"x5chain\" nor \"x5t\" is in its protected header [RFC 9360, Section 2]!";
                 return false;
             }
 

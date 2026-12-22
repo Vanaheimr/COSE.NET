@@ -241,6 +241,50 @@ namespace org.GraphDefined.Vanaheimr.COSE.Tests
 
         #endregion
 
+        #region A_protected_certificate_can_be_required()
+
+        [Test]
+        public void A_protected_certificate_can_be_required()
+        {
+
+            var thumbprint = COSECertificateHash.From(edwardsMeter).ToCBOR();
+
+            void Check(COSEHeaders Signer, COSEHeaders? Unprotected, COSEHeaders? Body, Boolean Expected)
+            {
+
+                var one   = COSESign1.Sign(payload, edwardsKey.ToPrivateKey(), Signer, Unprotected);
+                var many  = COSESign. Sign(payload, edwardsKey.ToPrivateKey(), Signer, Unprotected, BodyProtectedHeader: Body);
+
+                foreach (var required in new[] { false, true })
+                {
+
+                    var oneVerified   = one. VerifyWithCertificateChain(anchors, out _, out var oneError,
+                                                                        At: at, RequireProtectedCertificate: required);
+
+                    var manyVerified  = many.VerifyWithCertificateChain(many.Signatures[0], anchors, out _, out var manyError,
+                                                                        At: at, RequireProtectedCertificate: required);
+
+                    const String reason = "does not protect its end-entity certificate: neither \"x5chain\" nor \"x5t\" is in its protected header [RFC 9360, Section 2]!";
+
+                    Assert.That(oneVerified,   Is.EqualTo(Expected || !required), oneError);
+                    Assert.That(manyVerified,  Is.EqualTo(Expected || !required), manyError);
+                    Assert.That(oneError,      Is.EqualTo(oneVerified  ? null : $"This COSE_Sign1 message {reason}"));
+                    Assert.That(manyError,     Is.EqualTo(manyVerified ? null : $"This signature of a COSE_Sign message {reason}"));
+
+                }
+
+            }
+
+            Check(chained,                                     null,                                          null,                                                       true);
+            Check(bare.Set(COSEHeaderLabel.X5T, thumbprint),   inBody,                                        null,                                                       true);
+            Check(bare,                                        inBody,                                        null,                                                       false);
+            Check(bare,                                        inBody.Set(COSEHeaderLabel.X5T, thumbprint),   null,                                                       false);
+            Check(bare,                                        inBody,                                        COSEHeaders.Empty.Set(COSEHeaderLabel.X5T, thumbprint),     false);
+
+        }
+
+        #endregion
+
         #region Detached_payloads_and_external_data_are_passed_through()
 
         [Test]

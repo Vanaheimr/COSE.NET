@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Added `RequireProtectedCertificate` to both `VerifyWithCertificateChain` methods.
+  It refuses a signer whose protected header holds neither `x5chain` nor `x5t`,
+  as RFC 9360 section 2 asks for. The default still accepts such a message.
 - Added `COSESign.VerifyWithCertificateChain`, which checks one signature
   against the `x5chain` of its signer. `COSESign.Sign` and `AddSignature` with
   a `COSEKey` write a chain given as `CertificateChain`. `COSESignature`
