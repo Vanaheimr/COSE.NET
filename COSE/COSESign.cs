@@ -19,6 +19,7 @@
 
 using System.Diagnostics.CodeAnalysis;
 
+using Org.BouncyCastle.X509;
 using Org.BouncyCastle.Crypto;
 using Org.BouncyCastle.Security;
 using Org.BouncyCastle.Crypto.Parameters;
@@ -515,25 +516,29 @@ namespace org.GraphDefined.Vanaheimr.COSE
         /// <param name="Tagged">Whether to wrap the message within CBOR tag 98.</param>
         /// <param name="Random">An optional source of randomness for the ECDSA nonce.</param>
         /// <param name="CanonicalizePayload">Whether to rewrite a CBOR payload in the deterministic encoding of RFC 8949, Section 4.2.1 before signing it.</param>
-        public static COSESign Sign(Byte[]          Payload,
-                                    COSEKey         Key,
-                                    Byte[]?         ExternalAAD           = null,
-                                    Boolean         DetachPayload         = false,
-                                    Boolean         Tagged                = true,
-                                    SecureRandom?   Random                = null,
-                                    Boolean         Deterministic         = false,
-                                    Boolean         CanonicalizePayload   = true)
+        /// <param name="CertificateChain">The optional certificates of this signer, end-entity first. They travel as "x5chain" in the protected header bucket of its signature. The chain is written as given: whether it is valid and certifies the key is for the verifier to find out.</param>
+        public static COSESign Sign(Byte[]                 Payload,
+                                    COSEKey                Key,
+                                    Byte[]?                ExternalAAD           = null,
+                                    Boolean                DetachPayload         = false,
+                                    Boolean                Tagged                = true,
+                                    SecureRandom?          Random                = null,
+                                    Boolean                Deterministic         = false,
+                                    Boolean                CanonicalizePayload   = true,
+                                    COSECertificateChain?  CertificateChain      = null)
         {
 
             var algorithm = SigningAlgorithmOf(Key);
 
             return Sign(Payload,
                         Key.ToPrivateKey(),
-                        algorithm,
-                        Key.KeyIdentifier,
+                        SignerHeader(algorithm, CertificateChain),
+                        SignerUnprotectedHeader(Key),
                         ExternalAAD,
                         DetachPayload,
                         Tagged,
+                        null,
+                        null,
                         Random,
                         Deterministic,
                         CanonicalizePayload);
@@ -553,24 +558,39 @@ namespace org.GraphDefined.Vanaheimr.COSE
         /// <param name="ExternalAAD">Optional externally supplied data that is signed along with the payload without being transported within the message.</param>
         /// <param name="DetachedPayload">The payload, when this message carries a detached one.</param>
         /// <param name="Random">An optional source of randomness for the ECDSA nonce.</param>
-        public COSESign AddSignature(COSEKey         Key,
-                                     Byte[]?         ExternalAAD       = null,
-                                     Byte[]?         DetachedPayload   = null,
-                                     SecureRandom?   Random            = null,
-                                     Boolean         Deterministic     = false)
+        /// <param name="CertificateChain">The optional certificates of this signer, end-entity first. They travel as "x5chain" in the protected header bucket of its signature. The chain is written as given: whether it is valid and certifies the key is for the verifier to find out.</param>
+        public COSESign AddSignature(COSEKey                Key,
+                                     Byte[]?                ExternalAAD        = null,
+                                     Byte[]?                DetachedPayload    = null,
+                                     SecureRandom?          Random             = null,
+                                     Boolean                Deterministic      = false,
+                                     COSECertificateChain?  CertificateChain   = null)
         {
 
             var algorithm = SigningAlgorithmOf(Key);
 
             return AddSignature(Key.ToPrivateKey(),
-                                algorithm,
-                                Key.KeyIdentifier,
+                                SignerHeader(algorithm, CertificateChain),
+                                SignerUnprotectedHeader(Key),
                                 ExternalAAD,
                                 DetachedPayload,
                                 Random,
                                 Deterministic);
 
         }
+
+        private static COSEHeaders SignerHeader(COSEAlgorithm          Algorithm,
+                                                COSECertificateChain?  CertificateChain)
+
+            => CertificateChain is null
+                   ? COSEHeaders.Create(Algorithm)
+                   : COSEHeaders.Create(Algorithm).Set(COSEHeaderLabel.X5Chain, CertificateChain.ToCBOR());
+
+        private static COSEHeaders SignerUnprotectedHeader(COSEKey Key)
+
+            => Key.KeyIdentifier is not null
+                   ? COSEHeaders.Create(null, Key.KeyIdentifier)
+                   : COSEHeaders.Empty;
 
         private static COSEAlgorithm SigningAlgorithmOf(COSEKey Key)
         {
@@ -646,6 +666,82 @@ namespace org.GraphDefined.Vanaheimr.COSE
 
             return TryPrepare(Signature, DetachedPayload, out var payload, out ErrorResponse) &&
                    VerifyPrepared(Signature, payload, ExternalAAD, ExpectedAlgorithm, Key, ref toBeSigned, out ErrorResponse);
+
+        }
+
+        #endregion
+
+        #region VerifyWithCertificateChain(Signature, TrustAnchors, out Signer, out ErrorResponse, ...)
+
+        /// <summary>
+        /// Verify one of the signatures of this message against the
+        /// certificate chain that signature carries: the chain is walked to
+        /// one of the given trust anchors, and the signature has to verify
+        /// with the key of its end-entity certificate.
+        ///
+        /// Every signer brings its own chain. One that travels in the header
+        /// of the message body names no signer and is not looked at.
+        ///
+        /// A success vouches for this one signature. To count signers, collect
+        /// the keys certified this way and pass them to VerifyThreshold or
+        /// VerifyAll, which count every key once.
+        /// </summary>
+        /// <param name="Signature">One of the signatures of this message.</param>
+        /// <param name="TrustAnchors">The certificates trusted a priori.</param>
+        /// <param name="Signer">The end-entity certificate whose key verified the signature.</param>
+        /// <param name="ErrorResponse">The reason why the verification failed.</param>
+        /// <param name="ExternalAAD">Optional externally supplied data that was signed along with the payload.</param>
+        /// <param name="DetachedPayload">The payload, when this message carries a detached one.</param>
+        /// <param name="ExpectedAlgorithm">The signature algorithm the caller expects.</param>
+        /// <param name="At">The point in time to validate the certificates at, now by default.</param>
+        /// <param name="RequiredExtendedKeyUsage">The extendedKeyUsage OID the end-entity certificate must name.</param>
+        /// <param name="RequiredCertificatePolicy">The policy OID the end entity and every intermediate must assert.</param>
+        /// <param name="CheckRevocation">A local, synchronous revocation check of every certificate but the anchor.</param>
+        /// <param name="MaxCertificates">The maximum number of certificates in the chain, checked before any of them is read. Default: 16.</param>
+        public Boolean VerifyWithCertificateChain(COSESignature                              Signature,
+                                                  IEnumerable<X509Certificate>               TrustAnchors,
+                                                  [NotNullWhen(true)]  out X509Certificate?  Signer,
+                                                  [NotNullWhen(false)] out String?           ErrorResponse,
+                                                  Byte[]?                                    ExternalAAD                 = null,
+                                                  Byte[]?                                    DetachedPayload             = null,
+                                                  COSEAlgorithm?                             ExpectedAlgorithm           = null,
+                                                  DateTimeOffset?                            At                          = null,
+                                                  String?                                    RequiredExtendedKeyUsage    = null,
+                                                  String?                                    RequiredCertificatePolicy   = null,
+                                                  COSERevocationCheck?                       CheckRevocation             = null,
+                                                  Int32                                      MaxCertificates             = COSECertificateChain.DefaultMaxCertificates)
+        {
+
+            if (!signatures.Any(signature => ReferenceEquals(signature, Signature)))
+            {
+                Signer         = null;
+                ErrorResponse  = "The given signature is not one of the signatures of this COSE_Sign message!";
+                return false;
+            }
+
+            return COSECertifiedSigner.Verify(
+                       Signature.ProtectedHeader,
+                       Signature.UnprotectedHeader,
+                       "signature of a COSE_Sign message",
+                       TrustAnchors,
+                       (AsymmetricKeyParameter publicKey, [NotNullWhen(false)] out String? errorResponse) => {
+
+                           Byte[]? toBeSigned = null;
+
+                           return TryPrepare(Signature, DetachedPayload, out var payload, out errorResponse,
+                                             [COSEHeaderLabel.X5Chain, COSEHeaderLabel.X5T]) &&
+                                  VerifyPrepared(Signature, payload, ExternalAAD, ExpectedAlgorithm, publicKey, ref toBeSigned, out errorResponse);
+
+                       },
+                       out Signer,
+                       out ErrorResponse,
+                       ExpectedAlgorithm,
+                       At,
+                       RequiredExtendedKeyUsage,
+                       RequiredCertificatePolicy,
+                       CheckRevocation,
+                       MaxCertificates
+                   );
 
         }
 
@@ -1016,12 +1112,14 @@ namespace org.GraphDefined.Vanaheimr.COSE
         /// <summary>
         /// The checks that depend on the signature but not on the key: that
         /// it belongs to this message, the critical header parameters of the
-        /// body and of the signature, and the payload.
+        /// body and of the signature, and the payload. What is understood on
+        /// behalf of the signature alone does not satisfy a "crit" of the body.
         /// </summary>
         private Boolean TryPrepare(COSESignature                     Signature,
                                    Byte[]?                           DetachedPayload,
                                    [NotNullWhen(true)]  out Byte[]?  Payload,
-                                   [NotNullWhen(false)] out String?  ErrorResponse)
+                                   [NotNullWhen(false)] out String?  ErrorResponse,
+                                   IEnumerable<CBORValue>?           UnderstoodOfSignature   = null)
         {
 
             Payload = null;
@@ -1041,7 +1139,8 @@ namespace org.GraphDefined.Vanaheimr.COSE
 
             if (!COSEHeaders.VerifyCriticalHeaderParameters(Signature.ProtectedHeader,
                                                             Signature.UnprotectedHeader,
-                                                            out ErrorResponse))
+                                                            out ErrorResponse,
+                                                            UnderstoodOfSignature))
             {
                 return false;
             }

@@ -107,6 +107,28 @@ namespace org.GraphDefined.Vanaheimr.COSE
             => ProtectedHeader.  KeyIdentifier ??
                UnprotectedHeader.KeyIdentifier;
 
+        /// <summary>
+        /// The X.509 certificate chain of this signer [RFC 9360], taken from
+        /// the "x5chain" header parameter (label 33) of the protected bucket
+        /// and only otherwise from the unprotected one.
+        ///
+        /// This is untrusted input until COSESign.VerifyWithCertificateChain
+        /// has walked it to an anchor.
+        /// Throws when the parameter is present but is not a COSE_X509.
+        /// </summary>
+        public COSECertificateChain?  CertificateChain
+
+            => COSECertifiedSigner.ChainOf(ProtectedHeader, UnprotectedHeader, "this signature of a COSE_Sign message");
+
+        /// <summary>
+        /// The X.509 certificate thumbprint of this signer [RFC 9360],
+        /// taken from the "x5t" header parameter (label 34).
+        /// Throws when the parameter is present but is not a COSE_CertHash.
+        /// </summary>
+        public COSECertificateHash?   CertificateThumbprint
+
+            => COSECertifiedSigner.ThumbprintOf(ProtectedHeader, UnprotectedHeader, "this signature of a COSE_Sign message");
+
         #endregion
 
         #region Constructor(s)

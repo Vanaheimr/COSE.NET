@@ -247,6 +247,27 @@ limit. A trust anchor counts only when the chain includes it. A longer chain
 fails before any of its certificates is read. Signatures are checked from the
 trust anchor down to the signer.
 
+In a `COSE_Sign` message every signer carries its own chain, in the header of its
+signature. A chain in the header of the message body names no signer and is not
+used. A verified chain vouches for one signature. To require several signers,
+collect the certified keys and count them with `VerifyThreshold`, which counts each
+key once.
+
+```csharp
+COSESign message = COSESign.Parse(
+    COSESign.Sign(payload, meterKey, CertificateChain: meterChain)
+            .AddSignature(operatorKey, CertificateChain: operatorChain)
+            .ToByteArray());
+
+var certified = new List<COSEKey>();
+
+foreach (var signature in message.Signatures)
+    if (message.VerifyWithCertificateChain(signature, [rootCaCert], out var signer, out _))
+        certified.Add(COSEKey.From(signer.GetPublicKey()));
+
+bool quorum = message.VerifyThreshold(certified, Threshold: 2, out var reason);
+```
+
 ## Parsing limits
 
 The per-string limit defaults to 16 MiB (16,777,216 bytes). It applies to each

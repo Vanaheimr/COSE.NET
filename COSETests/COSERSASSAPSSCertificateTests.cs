@@ -395,6 +395,34 @@ namespace org.GraphDefined.Vanaheimr.COSE.Tests
 
         #endregion
 
+        #region The_scheme_is_enforced_when_only_the_recipient_names_the_algorithm()
+
+        [Test]
+        public void The_scheme_is_enforced_when_only_the_recipient_names_the_algorithm()
+        {
+
+            // Neither header bucket names an algorithm, so the one the caller
+            // expects is the one the key would verify with.
+            var chain           = new COSECertificateChain([ Issue("Meter PSS", PssKey(null)) ]);
+            var headers         = COSEHeaders.Empty.Set(COSEHeaderLabel.X5Chain, chain.ToCBOR());
+            var protectedBytes  = headers.ToProtectedByteArray();
+
+            COSESign1 Signed(COSEAlgorithm Algorithm)
+                => new (protectedBytes, null, payload,
+                        Algorithm.Sign(COSESign1.ToBeSigned(protectedBytes, payload, null), leafKey.Private));
+
+            Assert.That(Signed(COSEAlgorithm.PS256).VerifyWithCertificateChain([ root ], out _, out var errorResponse, ExpectedAlgorithm: COSEAlgorithm.PS256),
+                        Is.True, errorResponse);
+
+            Assert.That(Signed(COSEAlgorithm.RS256).VerifyWithCertificateChain([ root ], out _, out errorResponse,     ExpectedAlgorithm: COSEAlgorithm.RS256),
+                        Is.False);
+
+            Assert.That(errorResponse,  Does.Contain("which is not RSASSA-PSS"));
+
+        }
+
+        #endregion
+
         #region A_key_without_parameters_still_restricts_the_scheme()
 
         [Test]

@@ -721,23 +721,8 @@ namespace org.GraphDefined.Vanaheimr.COSE
         /// Throws when the parameter is present but is not a COSE_X509.
         /// </summary>
         public COSECertificateChain?  CertificateChain
-        {
-            get
-            {
 
-                if (!ProtectedHeader.  TryGet(COSEHeaderLabel.X5Chain, out var value) &&
-                    !UnprotectedHeader.TryGet(COSEHeaderLabel.X5Chain, out value))
-                {
-                    return null;
-                }
-
-                if (!COSECertificateChain.TryParse(value, out var chain, out var errorResponse))
-                    throw new COSEException($"The certificate chain of this COSE_Sign1 message is invalid: {errorResponse}");
-
-                return chain;
-
-            }
-        }
+            => COSECertifiedSigner.ChainOf(ProtectedHeader, UnprotectedHeader, "this COSE_Sign1 message");
 
         /// <summary>
         /// The X.509 certificate thumbprint of this message [RFC 9360],
@@ -745,23 +730,8 @@ namespace org.GraphDefined.Vanaheimr.COSE
         /// Throws when the parameter is present but is not a COSE_CertHash.
         /// </summary>
         public COSECertificateHash?   CertificateThumbprint
-        {
-            get
-            {
 
-                if (!ProtectedHeader.  TryGet(COSEHeaderLabel.X5T, out var value) &&
-                    !UnprotectedHeader.TryGet(COSEHeaderLabel.X5T, out value))
-                {
-                    return null;
-                }
-
-                if (!COSECertificateHash.TryParse(value, out var thumbprint, out var errorResponse))
-                    throw new COSEException($"The certificate thumbprint of this COSE_Sign1 message is invalid: {errorResponse}");
-
-                return thumbprint;
-
-            }
-        }
+            => COSECertifiedSigner.ThumbprintOf(ProtectedHeader, UnprotectedHeader, "this COSE_Sign1 message");
 
         #endregion
 
@@ -808,113 +778,23 @@ namespace org.GraphDefined.Vanaheimr.COSE
                                                   String?                                    RequiredCertificatePolicy   = null,
                                                   COSERevocationCheck?                       CheckRevocation             = null,
                                                   Int32                                      MaxCertificates             = COSECertificateChain.DefaultMaxCertificates)
-        {
 
-            Signer = null;
-
-            #region The header parameters a recipient must understand
-
-            // Now that the chain really is processed, a sender may demand it.
-            if (!COSEHeaders.VerifyCriticalHeaderParameters(ProtectedHeader,
-                                                            UnprotectedHeader,
-                                                            out ErrorResponse,
-                                                            [COSEHeaderLabel.X5Chain, COSEHeaderLabel.X5T]))
-            {
-                return false;
-            }
-
-            #endregion
-
-            #region The length of the chain, before any certificate is read
-
-            if ((ProtectedHeader.  TryGet(COSEHeaderLabel.X5Chain, out var carried) ||
-                 UnprotectedHeader.TryGet(COSEHeaderLabel.X5Chain, out carried)) &&
-                carried.Kind == CBORValueKind.Array &&
-                !COSECertificateChain.WithinLengthLimit(carried.Count, MaxCertificates, out ErrorResponse))
-            {
-                return false;
-            }
-
-            #endregion
-
-            #region The chain, and the thumbprint that may name it
-
-            COSECertificateChain? chain;
-            COSECertificateHash?  thumbprint;
-
-            try
-            {
-                chain       = CertificateChain;
-                thumbprint  = CertificateThumbprint;
-            }
-            catch (COSEException e)
-            {
-                ErrorResponse = e.Message;
-                return false;
-            }
-
-            if (chain is null)
-            {
-                ErrorResponse = "This COSE_Sign1 message carries no certificate chain!";
-                return false;
-            }
-
-            if (thumbprint is not null &&
-                !thumbprint.Matches(chain.EndEntity, out ErrorResponse))
-            {
-                return false;
-            }
-
-            if (!chain.Validate(TrustAnchors,
-                                out ErrorResponse,
-                                At,
-                                RequiredExtendedKeyUsage,
-                                RequiredCertificatePolicy,
-                                CheckRevocation,
-                                MaxCertificates))
-            {
-                return false;
-            }
-
-            #endregion
-
-            #region ...what the certificate restricts its key to
-
-            // An id-RSASSA-PSS key with parameters names the one RSASSA-PSS
-            // it is for [RFC 4055, Section 3.3], and Bouncy Castle's key
-            // object no longer knows it, so the certificate is asked.
-            if (Algorithm is COSEAlgorithm algorithm &&
-                !chain.PermitsAlgorithm(algorithm, out ErrorResponse))
-            {
-                return false;
-            }
-
-            #endregion
-
-            #region ...and the binding: the certified key must be the signing key
-
-            // Whether the certified key is one this algorithm can verify with
-            // is the algorithm's question, not this one's: an EdDSA or ML-DSA
-            // certificate is as good a binding as an elliptic curve one.
-            var publicKey = chain.PublicKey()
-                                ?? throw new COSEException($"The end-entity certificate '{chain.EndEntity.SubjectDN}' holds no public key!");
-
-            if (!VerifySignature(publicKey,
-                                 out ErrorResponse,
-                                 ExternalAAD,
-                                 DetachedPayload,
-                                 ExpectedAlgorithm))
-            {
-                return false;
-            }
-
-            #endregion
-
-            Signer         = chain.EndEntity;
-            ErrorResponse  = null;
-            return true;
-
-        }
+            => COSECertifiedSigner.Verify(
+                       ProtectedHeader,
+                       UnprotectedHeader,
+                       "COSE_Sign1 message",
+                       TrustAnchors,
+                       (AsymmetricKeyParameter publicKey, [NotNullWhen(false)] out String? errorResponse)
+                           => VerifySignature(publicKey, out errorResponse, ExternalAAD, DetachedPayload, ExpectedAlgorithm),
+                       out Signer,
+                       out ErrorResponse,
+                       ExpectedAlgorithm,
+                       At,
+                       RequiredExtendedKeyUsage,
+                       RequiredCertificatePolicy,
+                       CheckRevocation,
+                       MaxCertificates
+                   );
 
         #endregion
 

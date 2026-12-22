@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Added `COSESign.VerifyWithCertificateChain`, which checks one signature
+  against the `x5chain` of its signer. `COSESign.Sign` and `AddSignature` with
+  a `COSEKey` write a chain given as `CertificateChain`. `COSESignature`
+  exposes `CertificateChain` and `CertificateThumbprint`.
+- **Security.** `COSESign1.VerifyWithCertificateChain` now enforces a
+  certificate's restriction to RSASSA-PSS when only `ExpectedAlgorithm` names
+  the algorithm. It accepted such a message signed with RSASSA-PKCS1-v1_5.
 - Added `MaxCertificates` to `COSECertificateChain.Validate`
   and `COSESign1.VerifyWithCertificateChain`. It limits the certificates
   in an `x5chain` and defaults to 16. Raise it explicitly for longer chains.
