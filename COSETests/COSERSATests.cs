@@ -344,6 +344,54 @@ namespace org.GraphDefined.Vanaheimr.COSE.Tests
 
         #endregion
 
+        #region PKCS1v15_without_ASN1_NULL_parameter_in_DigestInfo_is_refused()
+
+        [Test]
+        public void PKCS1v15_without_ASN1_NULL_parameter_in_DigestInfo_is_refused()
+        {
+
+            // C2SP Wycheproof rsa_signature_2048_sha256_test.json:
+            // tcId 4 (valid control with ASN.1 NULL) and tcId 8 (MissingNull).
+            var modulus    = new BCBigInteger(1, Convert.FromHexString(
+                                 "00a2b451a07d0aa5f96e455671513550514a8a5b462ebef717094fa1fee82224" +
+                                 "e637f9746d3f7cafd31878d80325b6ef5a1700f65903b469429e89d6eac88450" +
+                                 "97b5ab393189db92512ed8a7711a1253facd20f79c15e8247f3d3e42e46e48c9" +
+                                 "8e254a2fe9765313a03eff8f17e1a029397a1fa26a8dce26f490ed81299615d9" +
+                                 "814c22da610428e09c7d9658594266f5c021d0fceca08d945a12be82de4d1ece" +
+                                 "6b4c03145b5d3495d4ed5411eb878daf05fd7afc3e09ada0f1126422f590975a" +
+                                 "1969816f48698bcbba1b4d9cae79d460d8f9f85e7975005d9bc22c4e5ac0f7c1" +
+                                 "a45d12569a62807d3b9a02e5a530e773066f453d1f5b4c2e9cf7820283f742b9d5"));
+            var exponent   = new BCBigInteger(1, Convert.FromHexString("010001"));
+            var publicKey  = new RsaKeyParameters(false, modulus, exponent);
+            var message    = Convert.FromHexString("313233343030");
+
+            var validWithNull = Convert.FromHexString(
+                "1758eb94588e6fc4f50c1be1afcaa41027869f304cad513b1fb12c2f446d63cd" +
+                "c05c4830a7e3e630da7b2da4f7867cc173bf6420f9732277282596de41ded32e" +
+                "21d0cc31441174da8765f57419c7764ea758f55bc17646eb100c435d1ac0eed6" +
+                "fc7ba6de5f832094ee2f479979765e05ac9976788db3c241a9e32a0da864f001" +
+                "9a87646ba623d63f4411af5dee1be9ec488c7e3e1b231479de70b9ac5f78a17b" +
+                "1f4120aece45f26c07e7bb345fdfeb05e14bcaacc614672a465fc523624cb19f" +
+                "66f9c6c3f642b832ca44cb25176d679f0e05606c3fed022cac24c2bf960a406d" +
+                "48818e3eb7ed53b0446032469047dfed95fc18088c92d91d93722c47f88163a8");
+
+            var missingNull = Convert.FromHexString(
+                "095dad1fd82bcd36652a381b7f4dd656bd89b40aa58b56da4f6aa8247874b935" +
+                "e65d2b86752d537df7103884d39dd9ad3d65f87404526b09094c5615c6249979" +
+                "b0dc58d2199ae8696a5b76b4bb03eaf08c2ab6aec686c6b1b289c9b44f648bd3" +
+                "0cb1ac6a64a73d68e59cd05e7aa1b780f4bfd7b83dfe3b884ec11821a93dc5bb" +
+                "b47a00eea4557b6b96b5656276001f1f295ddbbbc511a99b9a665b9c2674c8af" +
+                "0d812286d0be3ce74817ba2cad283757de35dfb149f2835f60cb03ff155524a5" +
+                "7f78b148feceb84cd20b0ae22e3e48f433fbd9bfd60be8afec93165ee0310be9" +
+                "61d3695f309d031320c830aa6ba08b5a51d943797097c57630be391bd23736cc");
+
+            Assert.That(COSEAlgorithm.RS256.Verify(message, validWithNull, publicKey, out var error),  Is.True,  error);
+            Assert.That(COSEAlgorithm.RS256.Verify(message, missingNull,   publicKey, out     error),  Is.False);
+
+        }
+
+        #endregion
+
     }
 
 }

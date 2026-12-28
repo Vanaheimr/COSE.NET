@@ -1405,7 +1405,43 @@ namespace org.GraphDefined.Vanaheimr.COSE
 
         #endregion
 
-        #region (private) CreateRSASigner(Key, ForSigning, Deterministic)
+        #region (private) ValidateRSAKey(Key, ForSigning) / CreateRSASigner(Key, ForSigning, Deterministic)
+
+        /// <summary>
+        /// RFC 8017, Section 9.2, Notes 1: DER DigestInfo prefixes including
+        /// the ASN.1 NULL parameters field (`05 00`) for SHA-256, SHA-384 and
+        /// SHA-512.
+        /// </summary>
+        private static readonly Byte[] digestInfoSHA256 = [
+            0x30, 0x31, 0x30, 0x0D, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01, 0x05, 0x00, 0x04, 0x20
+        ];
+
+        private static readonly Byte[] digestInfoSHA384 = [
+            0x30, 0x41, 0x30, 0x0D, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x02, 0x05, 0x00, 0x04, 0x30
+        ];
+
+        private static readonly Byte[] digestInfoSHA512 = [
+            0x30, 0x51, 0x30, 0x0D, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x03, 0x05, 0x00, 0x04, 0x40
+        ];
+
+        private RsaKeyParameters ValidateRSAKey(AsymmetricKeyParameter  Key,
+                                                Boolean                 ForSigning)
+        {
+
+            if (Key is not RsaKeyParameters rsaKey)
+                throw new COSEException($"The COSE algorithm '{Name}' needs an RSA key, but was given {COSEKey.Describe(Key)}!");
+
+            if (rsaKey.IsPrivate != ForSigning)
+                throw new COSEException(ForSigning
+                                            ? $"The COSE algorithm '{Name}' needs a private RSA key to sign!"
+                                            : $"The COSE algorithm '{Name}' needs a public RSA key to verify!");
+
+            if (rsaKey.Modulus.BitLength < MinimumRSAModulusSizeInBits)
+                throw new COSEException($"The COSE algorithm '{Name}' needs an RSA key of at least {MinimumRSAModulusSizeInBits} bits [RFC 8230, Section 6.1], but the given key has {rsaKey.Modulus.BitLength} bits!");
+
+            return rsaKey;
+
+        }
 
         /// <summary>
         /// The RSA signer of this algorithm, for a key of at least 2048 bits
@@ -1431,17 +1467,7 @@ namespace org.GraphDefined.Vanaheimr.COSE
                                         Boolean                 Deterministic)
         {
 
-            if (Key is not RsaKeyParameters rsaKey)
-                throw new COSEException($"The COSE algorithm '{Name}' needs an RSA key, but was given {COSEKey.Describe(Key)}!");
-
-            if (rsaKey.IsPrivate != ForSigning)
-                throw new COSEException(ForSigning
-                                            ? $"The COSE algorithm '{Name}' needs a private RSA key to sign!"
-                                            : $"The COSE algorithm '{Name}' needs a public RSA key to verify!");
-
-            if (rsaKey.Modulus.BitLength < MinimumRSAModulusSizeInBits)
-                throw new COSEException($"The COSE algorithm '{Name}' needs an RSA key of at least {MinimumRSAModulusSizeInBits} bits [RFC 8230, Section 6.1], but the given key has {rsaKey.Modulus.BitLength} bits!");
-
+            var rsaKey     = ValidateRSAKey(Key, ForSigning);
             var multiPrime = rsaKey is RSAMultiPrimePrivateKeyParameters;
 
             if (Family == COSEAlgorithmFamily.RSAPKCS1)
@@ -1466,6 +1492,80 @@ namespace org.GraphDefined.Vanaheimr.COSE
             return Deterministic
                        ? new PssSigner(NewEngine(), CreateDigest(), CreateDigest(), new Byte[saltLength])
                        : new PssSigner(NewEngine(), CreateDigest(), CreateDigest(), saltLength);
+
+        }
+
+        #endregion
+
+        #region (private) VerifyRSAPKCS1(ToBeSigned, Signature, PublicKey, out ErrorResponse)
+
+        /// <summary>
+        /// Verify an RSASSA-PKCS1-v1_5 signature by exact RFC 8017, Section
+        /// 8.2.2 and Section 9.2 EMSA-PKCS1-v1_5 comparison, requiring the
+        /// ASN.1 NULL parameter (`05 00`) in `DigestInfo.digestAlgorithm`.
+        /// Bouncy Castle's `RsaDigestSigner` also accepts a `DigestInfo`
+        /// omitting the NULL parameter, whereas COSE.TS, COSE.PY and COSE.RS
+        /// refuse it.
+        /// </summary>
+        private Boolean VerifyRSAPKCS1(ReadOnlySpan<Byte>                ToBeSigned,
+                                       Byte[]                            Signature,
+                                       AsymmetricKeyParameter            PublicKey,
+                                       [NotNullWhen(false)] out String?  ErrorResponse)
+        {
+
+            var rsaKey             = ValidateRSAKey(PublicKey, false);
+            var modulusSizeInBytes = (rsaKey.Modulus.BitLength + 7) / 8;
+
+            if (Signature.Length != modulusSizeInBytes)
+            {
+                ErrorResponse = $"An RSA signature of the given key must be {modulusSizeInBytes} bytes long, but was {Signature.Length} bytes long!";
+                return false;
+            }
+
+            var s = new BigInteger(1, Signature);
+
+            if (s.CompareTo(rsaKey.Modulus) >= 0 || rsaKey.Exponent.SignValue <= 0)
+            {
+                ErrorResponse = "The signature is invalid!";
+                return false;
+            }
+
+            var prefix = HashAlgorithm switch {
+                var h when h == HashAlgorithmName.SHA256 => digestInfoSHA256,
+                var h when h == HashAlgorithmName.SHA384 => digestInfoSHA384,
+                var h when h == HashAlgorithmName.SHA512 => digestInfoSHA512,
+                _ => throw new COSEException($"The COSE algorithm '{Name}' has no RSASSA-PKCS1-v1_5 DigestInfo prefix!")
+            };
+
+            var hash    = Hash(ToBeSigned);
+            var tLength = prefix.Length + hash.Length;
+
+            if (modulusSizeInBytes < tLength + 11)
+            {
+                ErrorResponse = "The signature is invalid!";
+                return false;
+            }
+
+            var m        = s.ModPow(rsaKey.Exponent, rsaKey.Modulus);
+            var em       = BigIntegers.AsUnsignedByteArray(modulusSizeInBytes, m);
+            var expected = new Byte[modulusSizeInBytes];
+            var psLength = modulusSizeInBytes - tLength - 3;
+
+            expected[0]            = 0x00;
+            expected[1]            = 0x01;
+            expected.AsSpan(2, psLength).Fill(0xFF);
+            expected[2 + psLength] = 0x00;
+            prefix.CopyTo(expected, 3 + psLength);
+            hash.  CopyTo(expected, 3 + psLength + prefix.Length);
+
+            if (!CryptographicOperations.FixedTimeEquals(em, expected))
+            {
+                ErrorResponse = "The signature is invalid!";
+                return false;
+            }
+
+            ErrorResponse = null;
+            return true;
 
         }
 
@@ -1515,8 +1615,10 @@ namespace org.GraphDefined.Vanaheimr.COSE
                         return VerifyPure(ToBeSigned, Signature, PublicKey,
                                           CreateCompositeSigner(false), out ErrorResponse);
 
-                    case COSEAlgorithmFamily.RSAPSS:
                     case COSEAlgorithmFamily.RSAPKCS1:
+                        return VerifyRSAPKCS1(ToBeSigned, Signature, PublicKey, out ErrorResponse);
+
+                    case COSEAlgorithmFamily.RSAPSS:
                     {
 
                         var verifier = CreateRSASigner(PublicKey, false, false);

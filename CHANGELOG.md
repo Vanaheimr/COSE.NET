@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- RSASSA-PKCS1-v1_5 verification (`RS256`, `RS384`, `RS512`) now checks the
+  exact RFC 8017 §9.2 `EMSA-PKCS1-v1_5` encoding, requiring the ASN.1 `NULL`
+  parameter in `DigestInfo.digestAlgorithm`, matching COSE.TS, COSE.PY and
+  COSE.RS. Previously Bouncy Castle's `RsaDigestSigner` also accepted
+  signatures whose `DigestInfo` omitted the `NULL` parameter.
 - A certificate whose `keyUsage` named BIT STRING contains trailing zero bits
   (such as `03 02 06 80` or `03 03 00 80 00`) is refused, as X.690 section
   11.2.2 requires.
