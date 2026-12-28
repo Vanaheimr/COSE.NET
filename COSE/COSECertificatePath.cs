@@ -353,7 +353,25 @@ namespace org.GraphDefined.Vanaheimr.COSE
                         }
 
                         if (id == KeyUsageOid)
+                        {
+
+                            // Bouncy Castle ignores bits that are declared
+                            // unused and set nevertheless [X.690, Section
+                            // 11.2.1], and it reads BER. Comparing the encoding
+                            // of the certificate does not show either, since
+                            // this value is wrapped in an OCTET STRING.
+                            var value  = extension.Value.GetOctets();
+                            var bits   = DerBitString.GetInstance(Asn1Object.FromByteArray(value));
+
+                            if (!bits.GetEncoded(Asn1Encodable.Der).SequenceEqual(value))
+                            {
+                                ErrorResponse = "The keyUsage extension is not a DER-encoded BIT STRING, whose unused bits must be zero!";
+                                return false;
+                            }
+
                             continue;
+
+                        }
 
                         if (!pathExtensions.Contains(id))
                         {

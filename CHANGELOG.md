@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- A certificate whose `keyUsage` is not DER is refused. Bouncy Castle ignores bits
+  that the BIT STRING declares unused, so a certificate that set one of them was
+  accepted. X.690 section 11.2.1 requires them to be zero, and COSE.TS, COSE.PY
+  and COSE.RS refuse such a certificate as well.
 - Added `RequireProtectedCertificate` to both `VerifyWithCertificateChain` methods.
   It refuses a signer whose protected header holds neither `x5chain` nor `x5t`,
   as RFC 9360 section 2 asks for. The default still accepts such a message.

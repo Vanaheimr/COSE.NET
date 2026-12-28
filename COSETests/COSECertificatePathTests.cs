@@ -135,6 +135,44 @@ namespace org.GraphDefined.Vanaheimr.COSE.Tests
         #endregion
 
 
+        #region A_keyUsage_that_is_not_DER_is_refused()
+
+        [Test]
+        public void A_keyUsage_that_is_not_DER_is_refused()
+        {
+
+            // digitalSignature, and digitalSignature with keyCertSign.
+            foreach (var value in new[] { "03020780", "03020284" })
+                Assert.That(Readable(meter, issuer, Ext(15, Hex(value))), Is.True, value);
+
+            foreach (var value in new[] {
+                                      "030207A0",      // an unused bit is set
+                                      "03020781",      // the lowest one
+                                      "03020285",      // beside keyCertSign
+                                      "0381020780",    // a length in the long form
+                                      "0302078000",    // an octet after the BIT STRING
+                                      "03020880",      // eight unused bits
+                                      "030107",        // unused bits of nothing
+                                      "04020780"       // an OCTET STRING
+                                  })
+                Assert.That(Readable(meter, issuer, Ext(15, Hex(value))), Is.False, value);
+
+            // An unused bit is refused in an issuer and in a trust anchor as well.
+            var badUsage  = Ext(15, Hex("03020285"));
+            var goodUsage = Ext(15, Hex("03020284"));
+
+            Assert.That(Readable(issuer, root, CA(0), goodUsage), Is.True);
+            Assert.That(Readable(issuer, root, CA(0), badUsage),  Is.False);
+
+            var single = new COSECertificateChain([ Issue(meter, root, Ext(15, Hex("03020780"))) ]);
+
+            Assert.That(single.Validate([ Issue(root, root, CA(0), goodUsage) ], out var errorResponse, at), Is.True,  errorResponse);
+            Assert.That(single.Validate([ Issue(root, root, CA(0), badUsage)  ], out     errorResponse, at), Is.False);
+
+        }
+
+        #endregion
+
         #region PathLenConstraint_applies_to_included_and_external_trust_anchors()
 
         [Test]
