@@ -369,6 +369,16 @@ namespace org.GraphDefined.Vanaheimr.COSE
                                 return false;
                             }
 
+                            // X.690, Section 11.2.2: a BIT STRING with a
+                            // NamedBitList must omit all trailing zero bits.
+                            var octets = bits.GetBytes();
+
+                            if (octets.Length > 0 && (octets[^1] & (1 << bits.PadBits)) == 0)
+                            {
+                                ErrorResponse = "The keyUsage extension is not a DER-encoded named BIT STRING: trailing zero bits must be omitted!";
+                                return false;
+                            }
+
                             continue;
 
                         }

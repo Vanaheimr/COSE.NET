@@ -141,14 +141,20 @@ namespace org.GraphDefined.Vanaheimr.COSE.Tests
         public void A_keyUsage_that_is_not_DER_is_refused()
         {
 
-            // digitalSignature, and digitalSignature with keyCertSign.
-            foreach (var value in new[] { "03020780", "03020284" })
+            // digitalSignature, digitalSignature with keyCertSign, digitalSignature with decipherOnly, and empty.
+            foreach (var value in new[] { "03020780", "03020284", "0303078080", "030100" })
                 Assert.That(Readable(meter, issuer, Ext(15, Hex(value))), Is.True, value);
 
             foreach (var value in new[] {
                                       "030207A0",      // an unused bit is set
                                       "03020781",      // the lowest one
                                       "03020285",      // beside keyCertSign
+                                      "03020680",      // trailing zero bit [X.690, Section 11.2.2]
+                                      "03020080",      // seven trailing zero bits
+                                      "0303008000",    // trailing zero octet
+                                      "0303078000",    // trailing zero bit in second octet
+                                      "03020700",      // zero bit instead of 03 01 00
+                                      "03020000",      // zero octet instead of 03 01 00
                                       "0381020780",    // a length in the long form
                                       "0302078000",    // an octet after the BIT STRING
                                       "03020880",      // eight unused bits

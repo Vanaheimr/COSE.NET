@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- A certificate whose `keyUsage` named BIT STRING contains trailing zero bits
+  (such as `03 02 06 80` or `03 03 00 80 00`) is refused, as X.690 section
+  11.2.2 requires.
 - A certificate whose `keyUsage` is not DER is refused. Bouncy Castle ignores bits
   that the BIT STRING declares unused, so a certificate that set one of them was
   accepted. X.690 section 11.2.1 requires them to be zero, and COSE.TS, COSE.PY
