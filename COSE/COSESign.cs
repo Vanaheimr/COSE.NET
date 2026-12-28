@@ -303,6 +303,7 @@ namespace org.GraphDefined.Vanaheimr.COSE
         /// <param name="DetachPayload">Whether to omit the payload from the message.</param>
         /// <param name="Tagged">Whether to wrap the message within CBOR tag 98.</param>
         /// <param name="Random">An optional source of randomness for the ECDSA nonce.</param>
+        /// <param name="Deterministic">Whether to sign deterministically (RFC 6979 for ECDSA, zero randomness for ML-DSA, zero salt for RSASSA-PSS).</param>
         /// <param name="CanonicalizePayload">Whether to rewrite a CBOR payload in the deterministic encoding of RFC 8949, Section 4.2.1 before signing it, so that a receiver who parses and re-serializes it arrives at the very bytes this signature covers. A payload that is not CBOR is signed as it is. Not to be confused with Deterministic, which is about the ECDSA nonce rather than about the bytes.</param>
         public static COSESign Sign(Byte[]                  Payload,
                                     AsymmetricKeyParameter  PrivateKey,
@@ -349,6 +350,7 @@ namespace org.GraphDefined.Vanaheimr.COSE
         /// <param name="BodyProtectedHeader">The optional protected header parameters of the message body.</param>
         /// <param name="BodyUnprotectedHeader">The optional unprotected header parameters of the message body.</param>
         /// <param name="Random">An optional source of randomness for the ECDSA nonce.</param>
+        /// <param name="Deterministic">Whether to sign deterministically (RFC 6979 for ECDSA, zero randomness for ML-DSA, zero salt for RSASSA-PSS).</param>
         /// <param name="CanonicalizePayload">Whether to rewrite a CBOR payload in the deterministic encoding of RFC 8949, Section 4.2.1 before signing it, so that a receiver who parses and re-serializes it arrives at the very bytes this signature covers. A payload that is not CBOR is signed as it is. Not to be confused with Deterministic, which is about the ECDSA nonce rather than about the bytes.</param>
         public static COSESign Sign(Byte[]                  Payload,
                                     AsymmetricKeyParameter  PrivateKey,
@@ -421,6 +423,7 @@ namespace org.GraphDefined.Vanaheimr.COSE
         /// <param name="ExternalAAD">Optional externally supplied data that is signed along with the payload without being transported within the message.</param>
         /// <param name="DetachedPayload">The payload, when this message carries a detached one.</param>
         /// <param name="Random">An optional source of randomness for the ECDSA nonce.</param>
+        /// <param name="Deterministic">Whether to sign deterministically (RFC 6979 for ECDSA, zero randomness for ML-DSA, zero salt for RSASSA-PSS).</param>
         public COSESign AddSignature(AsymmetricKeyParameter  PrivateKey,
                                      COSEAlgorithm           Algorithm,
                                      Byte[]?                 KeyIdentifier     = null,
@@ -454,6 +457,7 @@ namespace org.GraphDefined.Vanaheimr.COSE
         /// <param name="ExternalAAD">Optional externally supplied data that is signed along with the payload without being transported within the message.</param>
         /// <param name="DetachedPayload">The payload, when this message carries a detached one.</param>
         /// <param name="Random">An optional source of randomness for the ECDSA nonce.</param>
+        /// <param name="Deterministic">Whether to sign deterministically (RFC 6979 for ECDSA, zero randomness for ML-DSA, zero salt for RSASSA-PSS).</param>
         public COSESign AddSignature(AsymmetricKeyParameter  PrivateKey,
                                      COSEHeaders             SignatureProtectedHeader,
                                      COSEHeaders?            SignatureUnprotectedHeader   = null,
@@ -515,6 +519,7 @@ namespace org.GraphDefined.Vanaheimr.COSE
         /// <param name="DetachPayload">Whether to omit the payload from the message.</param>
         /// <param name="Tagged">Whether to wrap the message within CBOR tag 98.</param>
         /// <param name="Random">An optional source of randomness for the ECDSA nonce.</param>
+        /// <param name="Deterministic">Whether to sign deterministically (RFC 6979 for ECDSA, zero randomness for ML-DSA, zero salt for RSASSA-PSS).</param>
         /// <param name="CanonicalizePayload">Whether to rewrite a CBOR payload in the deterministic encoding of RFC 8949, Section 4.2.1 before signing it.</param>
         /// <param name="CertificateChain">The optional certificates of this signer, end-entity first. They travel as "x5chain" in the protected header bucket of its signature. The chain is written as given: whether it is valid and certifies the key is for the verifier to find out.</param>
         public static COSESign Sign(Byte[]                 Payload,
@@ -558,6 +563,7 @@ namespace org.GraphDefined.Vanaheimr.COSE
         /// <param name="ExternalAAD">Optional externally supplied data that is signed along with the payload without being transported within the message.</param>
         /// <param name="DetachedPayload">The payload, when this message carries a detached one.</param>
         /// <param name="Random">An optional source of randomness for the ECDSA nonce.</param>
+        /// <param name="Deterministic">Whether to sign deterministically (RFC 6979 for ECDSA, zero randomness for ML-DSA, zero salt for RSASSA-PSS).</param>
         /// <param name="CertificateChain">The optional certificates of this signer, end-entity first. They travel as "x5chain" in the protected header bucket of its signature. The chain is written as given: whether it is valid and certifies the key is for the verifier to find out.</param>
         public COSESign AddSignature(COSEKey                Key,
                                      Byte[]?                ExternalAAD        = null,

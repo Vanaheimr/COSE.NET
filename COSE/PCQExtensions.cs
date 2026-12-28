@@ -42,6 +42,7 @@ namespace org.GraphDefined.Vanaheimr.COSE
         /// </summary>
         /// <remarks>Uses a cryptographically secure random source during key generation.</remarks>
         /// <param name="ParameterSet">The ML-DSA parameter set to use for key generation.</param>
+        /// <param name="SecureRandom">An optional cryptographically secure random source.</param>
         public static AsymmetricCipherKeyPair NewKeyPair(this MLDsaParameters  ParameterSet,
                                                          SecureRandom?         SecureRandom   = null)
         {
@@ -68,6 +69,7 @@ namespace org.GraphDefined.Vanaheimr.COSE
         /// </summary>
         /// <remarks>Uses a cryptographically secure random source during key generation.</remarks>
         /// <param name="ParameterSet">The ML-DSA parameter set to use for key generation.</param>
+        /// <param name="SecureRandom">An optional cryptographically secure random source.</param>
         public static MLDsaPrivateKeyParameters NewPrivateKey(this MLDsaParameters  ParameterSet,
                                                               SecureRandom?         SecureRandom   = null)
 

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Added NuGet package metadata (`PackageId`, `Version` 0.1.0, `Description`,
+  `PackageLicenseExpression`, `PackageReadmeFile`, `RepositoryUrl`),
+  deterministic builds, built-in .NET SDK SourceLink (`snupkg` symbols + XML
+  docs), and conditional `PackageReference` fallback
+  (`UseMetrologicalCBORPackage`) for `org.GraphDefined.Vanaheimr.MetrologicalCBOR`
+  when the local submodule project is absent or package consumption is requested.
 - RSASSA-PKCS1-v1_5 verification (`RS256`, `RS384`, `RS512`) now checks the
   exact RFC 8017 §9.2 `EMSA-PKCS1-v1_5` encoding, requiring the ASN.1 `NULL`
   parameter in `DigestInfo.digestAlgorithm`, matching COSE.TS, COSE.PY and

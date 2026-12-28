@@ -6,8 +6,9 @@
 
   <ItemGroup>
     <!-- Runtime dependencies (COSE + MetrologicalCBOR) -->
-    <PackageVersion Include="BouncyCastle.Cryptography" Version="2.7.0" />
-    <PackageVersion Include="Newtonsoft.Json"           Version="13.0.4" />
+    <PackageVersion Include="BouncyCastle.Cryptography"                Version="2.7.0" />
+    <PackageVersion Include="Newtonsoft.Json"                          Version="13.0.4" />
+    <PackageVersion Include="org.GraphDefined.Vanaheimr.MetrologicalCBOR" Version="0.1.0" />
 
     <!-- Test dependencies (COSETests) -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk"    Version="18.13.0" />

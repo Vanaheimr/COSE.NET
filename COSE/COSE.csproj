@@ -8,18 +8,49 @@
     <TreatWarningsAsErrors Condition="'$(Configuration)' == 'Release'">true</TreatWarningsAsErrors>
     <AssemblyName>org.GraphDefined.Vanaheimr.COSE</AssemblyName>
     <RootNamespace>org.GraphDefined.Vanaheimr.COSE</RootNamespace>
+
+    <!-- NuGet package metadata -->
+    <PackageId>org.GraphDefined.Vanaheimr.COSE</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>GraphDefined GmbH;Achim Friedland</Authors>
+    <Company>GraphDefined GmbH</Company>
+    <Copyright>Copyright (c) 2010-2026 GraphDefined GmbH</Copyright>
+    <Description>CBOR Object Signing and Encryption (COSE — RFC 9052 / 9053 / 8230 / 8812 / 9338 / 9360 / 9679 / 9864 / 9964 / 10073) with Brainpool ECDSA, EdDSA, RSA, AEAD, ECDH-ES, Post-Quantum ML-DSA, Composite signatures, and strict DER X.509 path validation for .NET.</Description>
+    <PackageTags>cose;cbor;rfc9052;rfc9053;pqc;ml-dsa;x509;cryptography;vanaheimr</PackageTags>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/Vanaheimr/COSE.NET</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Vanaheimr/COSE.NET.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+
+    <!-- Deterministic builds & built-in .NET SDK SourceLink -->
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <MetrologicalCBORProject Condition="'$(MetrologicalCBORProject)' == ''">..\libs\MetrologicalCBOR.NET\MetrologicalCBOR\MetrologicalCBOR.csproj</MetrologicalCBORProject>
+    <UseMetrologicalCBORPackage Condition="'$(UseMetrologicalCBORPackage)' == '' and !Exists('$(MetrologicalCBORProject)')">true</UseMetrologicalCBORPackage>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="BouncyCastle.Cryptography" />
+    <PackageReference Include="org.GraphDefined.Vanaheimr.MetrologicalCBOR" Condition="'$(UseMetrologicalCBORPackage)' == 'true'" />
   </ItemGroup>
 
-  <PropertyGroup>
-    <MetrologicalCBORProject Condition="'$(MetrologicalCBORProject)' == ''">..\libs\MetrologicalCBOR.NET\MetrologicalCBOR\MetrologicalCBOR.csproj</MetrologicalCBORProject>
-  </PropertyGroup>
+  <ItemGroup Condition="'$(UseMetrologicalCBORPackage)' != 'true'">
+    <ProjectReference Include="$(MetrologicalCBORProject)" />
+  </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="$(MetrologicalCBORProject)" />
+    <None Include="..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\NOTICE"    Pack="true" PackagePath="\" />
   </ItemGroup>
 
   <ItemGroup>

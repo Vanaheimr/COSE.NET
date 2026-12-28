@@ -62,6 +62,8 @@ namespace org.GraphDefined.Vanaheimr.COSE
         /// <param name="IsDeprecated">Whether this algorithm was deprecated in favour of a fully-specified one [RFC 9864].</param>
         /// <param name="Family">Which signature machinery this algorithm needs.</param>
         /// <param name="MLDsaParameterSet">The ML-DSA parameter set, or null for everything else.</param>
+        /// <param name="TagSizeInBytes">The authentication tag size in bytes for MAC/AEAD algorithms, or null.</param>
+        /// <param name="KeySizeInBytes">The symmetric key size in bytes for AEAD/key-wrap algorithms, or null.</param>
         /// <param name="Composite">The composite of ML-DSA and a traditional scheme, or null for everything else.</param>
         private sealed class AlgorithmInfo(String               Name,
                                            String               Description,

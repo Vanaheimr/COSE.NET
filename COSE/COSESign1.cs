@@ -325,6 +325,7 @@ namespace org.GraphDefined.Vanaheimr.COSE
         /// <param name="DetachPayload">Whether to omit the payload from the message.</param>
         /// <param name="Tagged">Whether to wrap the message within CBOR tag 18.</param>
         /// <param name="Random">An optional source of randomness for the ECDSA nonce.</param>
+        /// <param name="Deterministic">Whether to sign deterministically (RFC 6979 for ECDSA, zero randomness for ML-DSA, zero salt for RSASSA-PSS).</param>
         /// <param name="CanonicalizePayload">Whether to rewrite a CBOR payload in the deterministic encoding of RFC 8949, Section 4.2.1 before signing it, so that a receiver who parses and re-serializes it arrives at the very bytes this signature covers. A payload that is not CBOR is signed as it is. Not to be confused with Deterministic, which is about the ECDSA nonce rather than about the bytes.</param>
         public static COSESign1 Sign(Byte[]                  Payload,
                                      AsymmetricKeyParameter  PrivateKey,
@@ -379,6 +380,7 @@ namespace org.GraphDefined.Vanaheimr.COSE
         /// <param name="DetachPayload">Whether to omit the payload from the message.</param>
         /// <param name="Tagged">Whether to wrap the message within CBOR tag 18.</param>
         /// <param name="Random">An optional source of randomness for the ECDSA nonce.</param>
+        /// <param name="Deterministic">Whether to sign deterministically (RFC 6979 for ECDSA, zero randomness for ML-DSA, zero salt for RSASSA-PSS).</param>
         /// <param name="CanonicalizePayload">Whether to rewrite a CBOR payload in the deterministic encoding of RFC 8949, Section 4.2.1 before signing it, so that a receiver who parses and re-serializes it arrives at the very bytes this signature covers. A payload that is not CBOR is signed as it is. Not to be confused with Deterministic, which is about the ECDSA nonce rather than about the bytes.</param>
         public static COSESign1 SignWithApplicationAlgorithm(Byte[]                  Payload,
                                                              AsymmetricKeyParameter  PrivateKey,
@@ -423,6 +425,8 @@ namespace org.GraphDefined.Vanaheimr.COSE
         /// <param name="DetachPayload">Whether to omit the payload from the message.</param>
         /// <param name="Tagged">Whether to wrap the message within CBOR tag 18.</param>
         /// <param name="Random">An optional source of randomness for the ECDSA nonce.</param>
+        /// <param name="ApplicationAlgorithm">An optional signature algorithm supplied from application context when omitted from the protected header.</param>
+        /// <param name="Deterministic">Whether to sign deterministically (RFC 6979 for ECDSA, zero randomness for ML-DSA, zero salt for RSASSA-PSS).</param>
         /// <param name="CanonicalizePayload">Whether to rewrite a CBOR payload in the deterministic encoding of RFC 8949, Section 4.2.1 before signing it, so that a receiver who parses and re-serializes it arrives at the very bytes this signature covers. A payload that is not CBOR is signed as it is. Not to be confused with Deterministic, which is about the ECDSA nonce rather than about the bytes.</param>
         public static COSESign1 Sign(Byte[]                  Payload,
                                      AsymmetricKeyParameter  PrivateKey,
@@ -496,6 +500,7 @@ namespace org.GraphDefined.Vanaheimr.COSE
         /// <param name="DetachPayload">Whether to omit the payload from the message.</param>
         /// <param name="Tagged">Whether to wrap the message within CBOR tag 18.</param>
         /// <param name="Random">An optional source of randomness for the ECDSA nonce.</param>
+        /// <param name="Deterministic">Whether to sign deterministically (RFC 6979 for ECDSA, zero randomness for ML-DSA, zero salt for RSASSA-PSS).</param>
         /// <param name="CanonicalizePayload">Whether to rewrite a CBOR payload in the deterministic encoding of RFC 8949, Section 4.2.1 before signing it, so that a receiver who parses and re-serializes it arrives at the very bytes this signature covers. A payload that is not CBOR is signed as it is. Not to be confused with Deterministic, which is about the ECDSA nonce rather than about the bytes.</param>
         public static COSESign1 Sign(Byte[]          Payload,
                                      COSEKey         Key,
@@ -1044,6 +1049,7 @@ namespace org.GraphDefined.Vanaheimr.COSE
         /// <param name="ExternalAAD">Optional externally supplied data that is signed along with the payload without being transported within the message.</param>
         /// <param name="DetachedPayload">The payload, when this message carries a detached one.</param>
         /// <param name="Random">An optional source of randomness for the ECDSA nonce.</param>
+        /// <param name="Deterministic">Whether to sign deterministically (RFC 6979 for ECDSA, zero randomness for ML-DSA, zero salt for RSASSA-PSS).</param>
         public COSESign1 AddCountersignature(AsymmetricKeyParameter  PrivateKey,
                                              COSEAlgorithm           Algorithm,
                                              Byte[]?                 KeyIdentifier     = null,
@@ -1076,6 +1082,7 @@ namespace org.GraphDefined.Vanaheimr.COSE
         /// <param name="ExternalAAD">Optional externally supplied data that is signed along with the payload without being transported within the message.</param>
         /// <param name="DetachedPayload">The payload, when this message carries a detached one.</param>
         /// <param name="Random">An optional source of randomness for the ECDSA nonce.</param>
+        /// <param name="Deterministic">Whether to sign deterministically (RFC 6979 for ECDSA, zero randomness for ML-DSA, zero salt for RSASSA-PSS).</param>
         public COSESign1 AddCountersignature(AsymmetricKeyParameter  PrivateKey,
                                              COSEHeaders             CountersignatureProtectedHeader,
                                              COSEHeaders?            CountersignatureUnprotectedHeader   = null,
