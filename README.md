@@ -1,4 +1,4 @@
-# Vanaheimr COSE (.NET)
+# CBOR Object Signing and Encryption (COSE) for C# / .NET
 
 [![CI](https://github.com/Vanaheimr/COSE.NET/actions/workflows/ci.yml/badge.svg)](https://github.com/Vanaheimr/COSE.NET/actions/workflows/ci.yml)
 [![Nightly](https://github.com/Vanaheimr/COSE.NET/actions/workflows/nightly.yml/badge.svg)](https://github.com/Vanaheimr/COSE.NET/actions/workflows/nightly.yml)
