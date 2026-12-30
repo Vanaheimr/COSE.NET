@@ -2,8 +2,7 @@
 
 [![CI](https://github.com/Vanaheimr/COSE.NET/actions/workflows/ci.yml/badge.svg)](https://github.com/Vanaheimr/COSE.NET/actions/workflows/ci.yml)
 [![Nightly](https://github.com/Vanaheimr/COSE.NET/actions/workflows/nightly.yml/badge.svg)](https://github.com/Vanaheimr/COSE.NET/actions/workflows/nightly.yml)
-[![.NET](https://img.shields.io/badge/.NET-11.0-512BD4.svg)](https://dotnet.microsoft.com/)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Conformance CI](https://github.com/Vanaheimr/MCBORConformanceTests/actions/workflows/ci.yml/badge.svg)](https://github.com/Vanaheimr/MCBORConformanceTests/actions/workflows/ci.yml)
 
 C# / .NET implementation of **CBOR Object Signing and Encryption (COSE)** (RFC 9052 / 9053 / 8230 / 8812 / 9338 / 9360 / 9679 / 9864 / 9964 / 10073) and **strict X.509 certificate path validation**, built on top of [MetrologicalCBOR.NET](https://github.com/Vanaheimr/MetrologicalCBOR.NET) and Bouncy Castle.
 
