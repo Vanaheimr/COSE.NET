@@ -1,9 +1,9 @@
 # CBOR Object Signing and Encryption (COSE) for C# / .NET
 
-[![CI](https://github.com/Vanaheimr/COSE.NET/actions/workflows/ci.yml/badge.svg)](https://github.com/Vanaheimr/COSE.NET/actions/workflows/ci.yml)
-[![Nightly](https://github.com/Vanaheimr/COSE.NET/actions/workflows/nightly.yml/badge.svg)](https://github.com/Vanaheimr/COSE.NET/actions/workflows/nightly.yml)
-[![Conformance CI](https://github.com/Vanaheimr/MCBORConformanceTests/actions/workflows/ci.yml/badge.svg)](https://github.com/Vanaheimr/MCBORConformanceTests/actions/workflows/ci.yml)
-[![Cross-signing](https://img.shields.io/github/actions/workflow/status/Vanaheimr/MCBORConformanceTests/ci.yml?branch=master&label=cross-signing)](https://github.com/Vanaheimr/MCBORConformanceTests/actions/workflows/ci.yml)
+[![CI](https://github.com/Vanaheimr/COSE.NET/actions/workflows/ci.yml/badge.svg?branch=master&event=push)](https://github.com/Vanaheimr/COSE.NET/actions/workflows/ci.yml?query=branch%3Amaster+event%3Apush)
+[![Nightly](https://github.com/Vanaheimr/COSE.NET/actions/workflows/nightly.yml/badge.svg?branch=master)](https://github.com/Vanaheimr/COSE.NET/actions/workflows/nightly.yml?query=branch%3Amaster)
+[![Conformance CI](https://github.com/Vanaheimr/MCBORConformanceTests/actions/workflows/ci.yml/badge.svg?branch=master&event=push)](https://github.com/Vanaheimr/MCBORConformanceTests/actions/workflows/ci.yml?query=branch%3Amaster+event%3Apush)
+[![Cross-signing](https://img.shields.io/github/actions/workflow/status/Vanaheimr/MCBORConformanceTests/ci.yml?branch=master&event=push&label=cross-signing)](https://github.com/Vanaheimr/MCBORConformanceTests/actions/workflows/ci.yml?query=branch%3Amaster+event%3Apush)
 
 C# / .NET implementation of **CBOR Object Signing and Encryption (COSE)** (RFC 9052 / 9053 / 8230 / 8812 / 9338 / 9360 / 9679 / 9864 / 9964 / 10073) and **strict X.509 certificate path validation**, built on top of [MetrologicalCBOR.NET](https://github.com/Vanaheimr/MetrologicalCBOR.NET) and Bouncy Castle.
 
