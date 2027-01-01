@@ -14,7 +14,7 @@
     <Version>0.1.0</Version>
     <Authors>GraphDefined GmbH;Achim Friedland</Authors>
     <Company>GraphDefined GmbH</Company>
-    <Copyright>Copyright (c) 2010-2026 GraphDefined GmbH</Copyright>
+    <Copyright>Copyright (c) 2010-2027 GraphDefined GmbH</Copyright>
     <Description>CBOR Object Signing and Encryption (COSE — RFC 9052 / 9053 / 8230 / 8812 / 9338 / 9360 / 9679 / 9864 / 9964 / 10073) with Brainpool ECDSA, EdDSA, RSA, AEAD, ECDH-ES, Post-Quantum ML-DSA, Composite signatures, and strict DER X.509 path validation for .NET.</Description>
     <PackageTags>cose;cbor;rfc9052;rfc9053;pqc;ml-dsa;x509;cryptography;vanaheimr</PackageTags>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
